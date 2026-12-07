@@ -7,6 +7,7 @@
 - 新增 `scripts/fill-wecom.sh`（凭据经环境变量传入、AgentId 校验）与 `scripts/wecom_test.py`；移除 `fill-serverchan.sh`
 - 消息统一为纯文本模板（微信插件不支持 markdown），标题和要点前置
 - 发送结果同时检查 `invaliduser`，成员账号写错不再误报「已发送」；token 失效自动刷新重试
+- 部署指南与加人指南同步改为企业微信流程（可信域名验证解锁可信 IP、通讯录加人后维护 `WECOM_USERS`）
 
 **传声筒**
 - 客厅回话同时推送到发信人微信并留在留言页
