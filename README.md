@@ -6,7 +6,7 @@
 >
 > **当前版本：v1.1**（[更新记录](CHANGELOG.md)）
 >
-> ![License](https://img.shields.io/badge/License-MIT-green.svg) ![Version](https://img.shields.io/badge/version-v1.1-blue.svg) ![Device](https://img.shields.io/badge/%E8%AE%BE%E5%A4%87-%E5%B0%8F%E7%88%B1%E9%9F%B3%E7%AE%B1Pro%20LX06-orange.svg) ![访问量](https://komarev.com/ghpvc/?username=Xiaoyf71-xiaoai-ai-hub&label=%E8%AE%BF%E9%97%AE%E9%87%8F&color=purple&style=flat)
+> ![License](https://img.shields.io/badge/License-MIT-green.svg) ![Version](https://img.shields.io/badge/version-v1.1-blue.svg) ![Device](https://img.shields.io/badge/%E8%AE%BE%E5%A4%87-%E5%B0%8F%E7%88%B1%E9%9F%B3%E7%AE%B1Pro%20LX06-orange.svg) ![访问量](https://komarev.com/ghpvc/?username=Xiaoyf71-xiaoai-ai-hub&label=%E8%AE%BF%E9%97%AE%E9%87%8F&color=8e44ad&style=flat)
 
 ---
 
@@ -162,7 +162,7 @@ secrets.example.json   密钥模板（复制为 secrets.json 填写，勿提交�
 
 推送和日志会自动抹掉密钥类字段。
 
-<p align="center"><img src="docs/fig4-wecom-messages.png" width="360" alt="图 4 · 微信里收到的客厅回话、提醒与告警"></p>
+<p align="center"><img src="docs/fig4-wecom-messages.png" width="500" alt="图 4 · 微信里收到的客厅回话、提醒与告警"></p>
 
 ---
 
@@ -171,10 +171,10 @@ secrets.example.json   密钥模板（复制为 secrets.json 填写，勿提交�
 | 项目 | 第三方付费中继 | 本项目 |
 |---|---|---|
 | 软件费用 | 通常 ¥100–300/年 | **¥0**（开源） |
-| 服务器 | 不需要 | 入门款活动价几十到一百多元/年；用家里闲置设备则 ¥0 |
-| 大模型与搜索 | 套餐内，额度受限 | 用好各平台免费额度，轻中度家庭每月约 ¥0–5 |
-| 微信推送 | — | 免费（基于企业微信自建应用实现）；仅需一个能放验证文件的域名（免费二级域名或便宜域名均可，无需备案） |
-| 数据归属 | 经过第三方 | 小米凭证、备忘、留言记录都在自己机器上 |
+| 服务器 | 不需要 | 入门款活动价几十到一百多元/年；<br>用家里闲置设备则 ¥0 |
+| 大模型与搜索 | 套餐内，额度受限 | 用好各平台免费额度，<br>轻中度家庭每月约 ¥0–5 |
+| 微信推送 | — | 免费（基于企业微信自建应用实现）；<br>仅需一个能放验证文件的域名<br>（免费二级域名或便宜域名均可，无需备案） |
+| 数据归属 | 经过第三方 | 小米凭证、备忘、留言记录<br>都在自己机器上 |
 
 **买服务器的小经验**
 
