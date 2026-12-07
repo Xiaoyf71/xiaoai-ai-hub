@@ -1,0 +1,20 @@
+# Real secrets and runtime state — never commit
+secrets.json
+*.bak
+migpt/data/podcast-cache.json
+migpt/data/notes.json
+migpt/logs/
+relay/queue.jsonl
+relay/archive.jsonl
+relay/history.jsonl
+relay/state.json
+relay/people.json
+relay/shared-code.txt
+relay/secret.txt
+tts/secret.txt
+__pycache__/
+*.pyc
+.env
+node_modules/
+.DS_Store
+.turbo/

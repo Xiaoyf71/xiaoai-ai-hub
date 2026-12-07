@@ -1,0 +1,11 @@
+[Unit]
+Description=migpt edge-tts service (Xiaoxiao)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/tts-service/tts_service.py
+Restart=always
+User=root
+
+[Install]
+WantedBy=multi-user.target

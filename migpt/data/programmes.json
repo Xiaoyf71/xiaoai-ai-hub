@@ -1,0 +1,113 @@
+[
+  {
+    "aliases": [],
+    "backupUrl": "https://ngcdn002.cnr.cn/live/zgzs/index.m3u8",
+    "name": "中国之声",
+    "type": "radio",
+    "url": "https://ngcdn001.cnr.cn/live/zgzs/index.m3u8",
+    "epgId": "639"
+  },
+  {
+    "aliases": [],
+    "backupUrl": "https://ngcdn001.cnr.cn/live/jjzs/index.m3u8",
+    "name": "经济之声",
+    "type": "radio",
+    "url": "https://ngcdn002.cnr.cn/live/jjzs/index.m3u8",
+    "epgId": "640"
+  },
+  {
+    "aliases": [],
+    "backupUrl": "https://ngcdn002.cnr.cn/live/yyzs/index.m3u8",
+    "name": "音乐之声",
+    "type": "radio",
+    "url": "https://ngcdn001.cnr.cn/live/yyzs/index.m3u8",
+    "epgId": "641"
+  },
+  {
+    "aliases": [],
+    "backupUrl": "https://ngcdn001.cnr.cn/live/gsgljtgb/index.m3u8",
+    "name": "中国交通广播",
+    "type": "radio",
+    "url": "https://ngcdn002.cnr.cn/live/gsgljtgb/index.m3u8",
+    "epgId": "653"
+  },
+  {
+    "aliases": [],
+    "backupUrl": "https://ngcdn002.cnr.cn/live/dszs/index.m3u8",
+    "name": "经典音乐广播",
+    "type": "radio",
+    "url": "https://ngcdn001.cnr.cn/live/dszs/index.m3u8",
+    "epgId": "642"
+  },
+  {
+    "aliases": [
+      "环球资讯广播",
+      "CRI"
+    ],
+    "backupUrl": "http://sk.cri.cn/905.m3u8",
+    "name": "环球资讯",
+    "type": "radio",
+    "url": "https://sk.cri.cn/905.m3u8",
+    "epgId": "692"
+  },
+  {
+    "name": "文艺之声",
+    "type": "radio",
+    "url": "https://ngcdn001.cnr.cn/live/wyzs/index.m3u8",
+    "backupUrl": "https://ngcdn002.cnr.cn/live/wyzs/index.m3u8",
+    "aliases": [],
+    "epgId": "648"
+  },
+  {
+    "name": "老年之声",
+    "type": "radio",
+    "url": "https://ngcdn001.cnr.cn/live/lnzs/index.m3u8",
+    "backupUrl": "https://ngcdn002.cnr.cn/live/lnzs/index.m3u8",
+    "aliases": [],
+    "epgId": "649"
+  },
+  {
+    "name": "大湾区之声",
+    "type": "radio",
+    "url": "https://ngcdn001.cnr.cn/live/hxzs/index.m3u8",
+    "backupUrl": "https://ngcdn002.cnr.cn/live/hxzs/index.m3u8",
+    "aliases": [
+      "华夏之声"
+    ],
+    "epgId": "645"
+  },
+  {
+    "name": "英语资讯",
+    "type": "radio",
+    "url": "https://sk.cri.cn/am846.m3u8",
+    "backupUrl": "http://sk.cri.cn/am846.m3u8",
+    "aliases": [
+      "英语资讯广播"
+    ],
+    "epgId": "734"
+  },
+  {
+    "aliases": [],
+    "name": "声动早咖啡",
+    "rss": "https://www.ximalaya.com/album/51076156.xml",
+    "type": "podcast"
+  },
+  {
+    "aliases": [],
+    "name": "随机波动",
+    "rss": "https://feeds.fireside.fm/stovol/rss",
+    "type": "podcast"
+  },
+  {
+    "aliases": [],
+    "name": "文化有限",
+    "rss": "https://s1.proxy.wavpub.com/weknownothing.xml",
+    "type": "podcast"
+  },
+  {
+    "aliases": [],
+    "name": "忽左忽右",
+    "rss": "https://www.ximalaya.com/album/12817863.xml",
+    "type": "podcast"
+  }
+]

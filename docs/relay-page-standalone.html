@@ -1,0 +1,2829 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#F6F3ED" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
+<title>家里留言板 · 客厅小爱音箱</title>
+<style>
+  :root {
+    --bg: #F6F3ED;
+    --bg-accent: radial-gradient(120% 55% at 50% 0%, rgba(22, 152, 89, 0.08) 0%, rgba(246, 243, 237, 0) 70%);
+    --surface: #FFFFFF;
+    --surface-soft: #FAF8F4;
+    --surface-subtle: #EFEAE1;
+    --surface-hover: #EAE3D7;
+    --border: rgba(84, 68, 48, 0.10);
+    --border-strong: rgba(84, 68, 48, 0.18);
+
+    --text: #1D1A17;
+    --text-secondary: #574F46;
+    --text-muted: #847A6E;
+
+    --primary: #158F54;
+    --primary-2: #19A462;
+    --primary-active: #0F7343;
+    --primary-soft: #E8F6EE;
+    --primary-border: #B6E3C9;
+    --primary-text: #0E693D;
+
+    --amber: #D97706;
+    --amber-soft: #FEF6E6;
+    --amber-border: #F5D49B;
+    --amber-text: #9A5506;
+
+    --info: #2563EB;
+    --info-soft: #EEF4FF;
+    --info-border: #C5DBFC;
+    --info-text: #1D4F91;
+
+    --danger: #C82830;
+    --danger-soft: #FDF0F0;
+    --danger-border: #F4C3C6;
+    --danger-text: #A61C24;
+
+    --shadow-xs: 0 1px 2px rgba(45, 34, 20, 0.04);
+    --shadow-sm: 0 4px 14px rgba(45, 34, 20, 0.055), 0 1px 2px rgba(45, 34, 20, 0.04);
+    --shadow-md: 0 10px 28px rgba(45, 34, 20, 0.09), 0 2px 6px rgba(45, 34, 20, 0.04);
+    --shadow-primary: 0 8px 20px rgba(21, 143, 84, 0.24), 0 2px 6px rgba(21, 143, 84, 0.16);
+    --shadow-toast: 0 12px 30px rgba(22, 18, 14, 0.22);
+
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 20px;
+    --radius-pill: 999px;
+
+    --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    --ease-tab: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412;
+      --bg-accent: radial-gradient(120% 55% at 50% 0%, rgba(34, 178, 108, 0.12) 0%, rgba(21, 20, 18, 0) 70%);
+      --surface: #211F1C;
+      --surface-soft: #282521;
+      --surface-subtle: #302C27;
+      --surface-hover: #3A352F;
+      --border: rgba(255, 244, 230, 0.08);
+      --border-strong: rgba(255, 244, 230, 0.15);
+
+      --text: #F4EFE8;
+      --text-secondary: #C5BDB3;
+      --text-muted: #93897E;
+
+      --primary: #21A666;
+      --primary-2: #28BA73;
+      --primary-active: #198852;
+      --primary-soft: rgba(33, 166, 102, 0.16);
+      --primary-border: rgba(52, 211, 134, 0.30);
+      --primary-text: #7BE2AE;
+
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --amber-border: rgba(245, 158, 11, 0.34);
+      --amber-text: #F7C76F;
+
+      --info: #60A5FA;
+      --info-soft: rgba(96, 165, 250, 0.14);
+      --info-border: rgba(96, 165, 250, 0.30);
+      --info-text: #93C5FD;
+
+      --danger: #EF5350;
+      --danger-soft: rgba(239, 83, 80, 0.14);
+      --danger-border: rgba(239, 83, 80, 0.32);
+      --danger-text: #FF9A9C;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-sm: 0 4px 16px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.42);
+      --shadow-primary: 0 8px 22px rgba(20, 130, 76, 0.34);
+      --shadow-toast: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg);
+    background-image: var(--bg-accent);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    min-height: 100%;
+  }
+
+  button, input, textarea, select {
+    font-family: inherit;
+    font-size: inherit;
+    color: inherit;
+  }
+
+  .app {
+    max-width: 520px;
+    margin: 0 auto;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-left: calc(16px + env(safe-area-inset-left));
+    padding-right: calc(16px + env(safe-area-inset-right));
+    padding-bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+
+  /* ===== 顶部标题栏 ===== */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .brand-badge {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    background: linear-gradient(145deg, var(--primary-2), var(--primary));
+    color: #FFFFFF;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 6px 14px rgba(21, 143, 84, 0.24);
+  }
+
+  .brand-text {
+    min-width: 0;
+  }
+
+  .brand-text h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.22;
+  }
+
+  .live-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.2;
+    max-width: 100%;
+  }
+
+  .live-status.night {
+    color: var(--amber-text);
+    font-weight: 500;
+  }
+
+  .pulse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary);
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .pulse-dot::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: var(--primary);
+    opacity: 0.32;
+    animation: breathe 2.4s ease-out infinite;
+  }
+
+  .pulse-dot.amber {
+    background: var(--amber);
+  }
+
+  .pulse-dot.amber::after {
+    background: var(--amber);
+    animation: none;
+    opacity: 0.2;
+  }
+
+  .pulse-dot.blue {
+    background: var(--info);
+  }
+
+  .pulse-dot.blue::after {
+    background: var(--info);
+  }
+
+  @keyframes breathe {
+    0% { transform: scale(0.85); opacity: 0.42; }
+    65% { transform: scale(1.75); opacity: 0; }
+    100% { transform: scale(1.75); opacity: 0; }
+  }
+
+  /* 右上角身份胶囊 */
+  .user-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px 5px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-xs);
+    flex-shrink: 0;
+    position: relative;
+  }
+
+  .user-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--primary-soft);
+    color: var(--primary-text);
+    font-size: 13px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .user-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text);
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .user-pill.multi {
+    padding-right: 10px;
+    cursor: pointer;
+  }
+
+  .user-pill select {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    width: 100%;
+    height: 100%;
+    cursor: pointer;
+  }
+
+  .user-chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    display: none;
+  }
+
+  .user-pill.multi .user-chevron {
+    display: block;
+  }
+
+  /* ===== 顶部三合一滑动分段导航 ===== */
+  .tabs-wrap {
+    position: sticky;
+    top: calc(8px + env(safe-area-inset-top));
+    z-index: 30;
+    margin-bottom: 14px;
+  }
+
+  .tabs {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 4px;
+    background: rgba(239, 234, 225, 0.86);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-xs);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .tabs {
+      background: rgba(42, 38, 34, 0.86);
+    }
+  }
+
+  .tab-indicator {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: 0 3px 10px rgba(34, 26, 16, 0.08), 0 1px 2px rgba(34, 26, 16, 0.04);
+    transition: transform 0.30s var(--ease-tab);
+    will-change: transform;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .tab-indicator {
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+    }
+  }
+
+  .tabs[data-idx="0"] .tab-indicator { transform: translateX(0%); }
+  .tabs[data-idx="1"] .tab-indicator { transform: translateX(100%); }
+  .tabs[data-idx="2"] .tab-indicator { transform: translateX(200%); }
+
+  .tab-btn {
+    position: relative;
+    z-index: 1;
+    min-height: 44px;
+    padding: 8px 4px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: color 0.2s ease, transform 0.12s var(--ease-spring);
+  }
+
+  .tab-btn:active {
+    transform: scale(0.96);
+  }
+
+  .tab-btn.on {
+    color: var(--primary-text);
+  }
+
+  .tab-icon {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    transition: color 0.2s ease, transform 0.25s var(--ease-spring);
+  }
+
+  .tab-btn.on .tab-icon {
+    color: var(--primary);
+    transform: scale(1.06);
+  }
+
+  .tab-badge {
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--radius-pill);
+    background: var(--amber);
+    color: #FFFFFF;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 18px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tab-badge[hidden] {
+    display: none;
+  }
+
+  /* ===== 面板动效 ===== */
+  .panel {
+    animation: panelIn 0.28s var(--ease-spring) both;
+  }
+
+  .panel[hidden] {
+    display: none;
+  }
+
+  @keyframes panelIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes cardPop {
+    from { opacity: 0; transform: translateY(10px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* ===== 通用卡片 ===== */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px;
+    box-shadow: var(--shadow-sm);
+    margin-bottom: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .card-composer {
+    padding: 16px;
+  }
+
+  .card-edit-active {
+    border-color: var(--amber-border);
+    box-shadow: 0 0 0 3px var(--amber-soft), var(--shadow-sm);
+  }
+
+  .card-pending {
+    border-color: var(--amber-border);
+    background: linear-gradient(180deg, var(--amber-soft) 0%, var(--surface) 54px);
+    padding: 0;
+    overflow: hidden;
+  }
+
+  .pending-toggle {
+    width: 100%;
+    min-height: 48px;
+    padding: 11px 14px;
+    border: none;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s ease;
+  }
+
+  .pending-toggle:active {
+    background: rgba(217, 119, 6, 0.08);
+  }
+
+  .pending-toggle-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .pending-toggle-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--amber-text);
+    white-space: nowrap;
+  }
+
+  .pending-toggle-sub {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pending-toggle-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--amber-text);
+    flex-shrink: 0;
+  }
+
+  .pending-chevron {
+    width: 16px;
+    height: 16px;
+    transition: transform 0.24s var(--ease-spring);
+  }
+
+  .card-pending.open .pending-chevron {
+    transform: rotate(180deg);
+  }
+
+  .pending-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.26s var(--ease-spring);
+  }
+
+  .card-pending.open .pending-collapse {
+    grid-template-rows: 1fr;
+  }
+
+  .pending-collapse-inner {
+    overflow: hidden;
+  }
+
+  .pending-list-pad {
+    padding: 2px 16px 14px;
+    border-top: 1px solid var(--amber-border);
+    background: var(--surface);
+  }
+
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 16.5px;
+    font-weight: 700;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .card-title svg {
+    width: 18px;
+    height: 18px;
+    color: var(--primary);
+    flex-shrink: 0;
+  }
+
+  .card-title.amber svg {
+    color: var(--amber);
+  }
+
+  .muted {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .count-pill {
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .count-pill.amber {
+    background: var(--amber-soft);
+    color: var(--amber-text);
+    border: 1px solid var(--amber-border);
+  }
+
+  /* ===== 夜间温馨提醒条（仅夜间在输入卡内展示） ===== */
+  .night-strip {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-text);
+    font-size: 13.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+
+  .night-strip[hidden] {
+    display: none;
+  }
+
+  .night-strip svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    margin-top: 2px;
+  }
+
+  /* ===== 文本输入域 ===== */
+  .input-box {
+    position: relative;
+    border-radius: 16px;
+    background: var(--surface-soft);
+    border: 1.5px solid var(--border-strong);
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+  }
+
+  .input-box:focus-within {
+    border-color: var(--primary);
+    background: var(--surface);
+    box-shadow: 0 0 0 3.5px var(--primary-soft);
+  }
+
+  textarea.control {
+    display: block;
+    width: 100%;
+    min-height: 98px;
+    max-height: 220px;
+    padding: 13px 14px 8px;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 17px;
+    line-height: 1.55;
+    resize: none;
+    outline: none;
+  }
+
+  textarea.control.note-input {
+    min-height: 82px;
+  }
+
+  textarea.control::placeholder {
+    color: var(--text-muted);
+  }
+
+  .input-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 12px 9px 14px;
+    gap: 8px;
+  }
+
+  .input-hint {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .input-meta-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .char-count {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .char-count.near-limit {
+    color: var(--amber-text);
+    font-weight: 600;
+  }
+
+  .clear-pill {
+    border: none;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.12s var(--ease-spring);
+  }
+
+  .clear-pill:active {
+    transform: scale(0.94);
+    background: var(--surface-hover);
+  }
+
+  .clear-pill[hidden] {
+    display: none;
+  }
+
+  /* ===== 快捷短语 & 播报时间条 ===== */
+  .sub-block {
+    margin-top: 12px;
+  }
+
+  .sub-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin: 0 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .sub-label svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .chip-scroll {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chip-btn,
+  .time-chip {
+    min-height: 36px;
+    padding: 6px 13px;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface-soft);
+    color: var(--text-secondary);
+    font-size: 14px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s var(--ease-spring);
+  }
+
+  .chip-btn:active,
+  .time-chip:active {
+    transform: scale(0.95);
+  }
+
+  .chip-btn.picked,
+  .time-chip.picked {
+    background: var(--primary-soft);
+    border-color: var(--primary);
+    color: var(--primary-text);
+    font-weight: 600;
+  }
+
+  .time-pick-wrap {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: var(--radius-md);
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    animation: panelIn 0.2s var(--ease-spring);
+  }
+
+  .time-pick-wrap[hidden] {
+    display: none;
+  }
+
+  #timePick {
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  #timePick:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+
+  /* ===== 主次按钮 ===== */
+  .btn-primary {
+    width: 100%;
+    min-height: 50px;
+    padding: 12px 18px;
+    border: none;
+    border-radius: 15px;
+    background: linear-gradient(180deg, var(--primary-2) 0%, var(--primary) 100%);
+    color: #FFFFFF;
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    box-shadow: var(--shadow-primary);
+    transition: transform 0.14s var(--ease-spring), filter 0.15s ease, opacity 0.15s ease;
+  }
+
+  .btn-primary:active:not(:disabled) {
+    transform: scale(0.98);
+    filter: brightness(0.94);
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .btn-secondary {
+    min-height: 48px;
+    padding: 10px 15px;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    background: var(--surface-soft);
+    color: var(--text-secondary);
+    font-size: 15px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background-color 0.15s ease, transform 0.12s var(--ease-spring);
+  }
+
+  .btn-secondary:active {
+    transform: scale(0.96);
+    background: var(--surface-subtle);
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+  }
+
+  .btn-row .btn-primary {
+    flex: 1;
+  }
+
+  /* ===== 状态提示条 ===== */
+  .status-box {
+    display: none;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 11px 13px;
+    margin-top: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid transparent;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.45;
+  }
+
+  .status-box.show {
+    display: flex;
+    animation: panelIn 0.2s var(--ease-spring);
+  }
+
+  .status-box svg {
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .status-box.loading { background: var(--info-soft); border-color: var(--info-border); color: var(--info-text); }
+  .status-box.success { background: var(--primary-soft); border-color: var(--primary-border); color: var(--primary-text); }
+  .status-box.held    { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber-text); }
+  .status-box.error   { background: var(--danger-soft); border-color: var(--danger-border); color: var(--danger-text); }
+
+  /* ===== 待播报 & 最近记录 ===== */
+  .feed-item {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+    animation: cardPop 0.24s var(--ease-spring) both;
+  }
+
+  .feed-item:first-child { padding-top: 2px; }
+  .feed-item:last-child  { padding-bottom: 2px; border-bottom: none; }
+
+  .feed-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .feed-sender {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--text-secondary);
+  }
+
+  .sender-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary);
+  }
+
+  .tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 9px;
+    border-radius: var(--radius-pill);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .tag-pill.replied { background: var(--primary-soft); color: var(--primary-text); }
+  .tag-pill.waiting { background: var(--info-soft); color: var(--info-text); }
+  .tag-pill.noreply { background: var(--surface-subtle); color: var(--text-muted); }
+  .tag-pill.expired { background: var(--amber-soft); color: var(--amber-text); }
+  .tag-pill.sched   { background: var(--amber-soft); color: var(--amber-text); border: 1px solid var(--amber-border); }
+
+  .feed-body {
+    font-size: 16px;
+    color: var(--text);
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  .feed-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 8px;
+  }
+
+  .reply-bubble {
+    margin-top: 8px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    background: var(--primary-soft);
+    border-left: 3px solid var(--primary);
+    color: var(--primary-text);
+    font-size: 14.5px;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  .reply-label {
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0.85;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .compact-empty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 2px 2px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .compact-empty svg {
+    width: 17px;
+    height: 17px;
+    opacity: 0.7;
+    flex-shrink: 0;
+  }
+
+  /* 轻操作按钮 */
+  .mini-btn {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface-soft);
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: background-color 0.14s ease, transform 0.12s var(--ease-spring);
+  }
+
+  .mini-btn svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .mini-btn:active:not(:disabled) {
+    transform: scale(0.95);
+    background: var(--surface-subtle);
+  }
+
+  .mini-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .mini-btn.danger {
+    border-color: var(--danger-border);
+    background: var(--danger-soft);
+    color: var(--danger-text);
+  }
+
+  /* 底部极简说明 */
+  .foot-note {
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    padding: 4px 12px 0;
+    line-height: 1.55;
+  }
+
+  /* ===== Tab 2: 记忆本 ===== */
+  .edit-banner {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    margin-bottom: 12px;
+    border-radius: var(--radius-sm);
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-border);
+    color: var(--amber-text);
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .edit-banner.show {
+    display: flex;
+    animation: panelIn 0.2s var(--ease-spring);
+  }
+
+  .edit-banner-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .list-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 16px 2px 10px;
+  }
+
+  .list-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .search-wrap {
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .search-wrap[hidden] {
+    display: none;
+  }
+
+  .search-wrap svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 16px;
+    height: 16px;
+    color: var(--text-muted);
+    pointer-events: none;
+  }
+
+  .search-input {
+    width: 100%;
+    min-height: 42px;
+    padding: 8px 14px 8px 36px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  }
+
+  .search-input:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 3px var(--primary-soft);
+  }
+
+  .note-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 15px 16px 12px;
+    margin-bottom: 10px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.18s ease, background-color 0.18s ease, transform 0.15s var(--ease-spring);
+    animation: cardPop 0.26s var(--ease-spring) both;
+  }
+
+  .note-card.is-editing {
+    border-color: var(--amber-border);
+    background: var(--amber-soft);
+  }
+
+  .note-body {
+    font-size: 17px;
+    font-weight: 500;
+    color: var(--text);
+    line-height: 1.58;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+
+  .note-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
+  }
+
+  .note-time {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .note-time svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .note-ops {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 32px 20px;
+    background: var(--surface);
+    border: 1px dashed var(--border-strong);
+    border-radius: var(--radius-lg);
+    color: var(--text-muted);
+  }
+
+  .empty-state svg {
+    width: 40px;
+    height: 40px;
+    color: var(--text-muted);
+    opacity: 0.55;
+    margin-bottom: 8px;
+  }
+
+  .empty-state p {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ===== Tab 3: 节目单 ===== */
+  .media-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 15px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, var(--primary-soft) 0%, var(--surface) 100%);
+    border: 1px solid var(--primary-border);
+    margin-bottom: 14px;
+  }
+
+  .media-hero-text strong {
+    display: block;
+    font-size: 15px;
+    color: var(--primary-text);
+    margin-bottom: 2px;
+  }
+
+  .media-hero-text span {
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .media-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 16px 2px 10px;
+  }
+
+  .media-section-head:first-of-type {
+    margin-top: 4px;
+  }
+
+  .media-section-title {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 700;
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .media-section-title svg {
+    width: 18px;
+    height: 18px;
+    color: var(--primary);
+  }
+
+  .radio-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  @media (max-width: 339px) {
+    .radio-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .radio-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 13px 13px 12px;
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: transform 0.14s var(--ease-spring), border-color 0.16s ease, box-shadow 0.16s ease;
+    animation: cardPop 0.26s var(--ease-spring) both;
+  }
+
+  .radio-card:active {
+    transform: scale(0.97);
+    border-color: var(--primary-border);
+  }
+
+  .radio-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .radio-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    background: var(--primary-soft);
+    color: var(--primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .radio-icon.off {
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    font-size: 11.5px;
+    font-weight: 600;
+  }
+
+  .status-chip.on {
+    background: var(--primary-soft);
+    color: var(--primary-text);
+  }
+
+  .status-chip.off {
+    background: var(--amber-soft);
+    color: var(--amber-text);
+  }
+
+  .radio-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.3;
+  }
+
+  .voice-cue {
+    font-size: 12px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .radio-epg {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .radio-epg-tag {
+    color: var(--primary-text);
+    font-weight: 600;
+    margin-right: 4px;
+  }
+
+  .radio-epg-slot {
+    display: block;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .podcast-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .podcast-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 15px;
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    transition: transform 0.14s var(--ease-spring), border-color 0.16s ease;
+    animation: cardPop 0.26s var(--ease-spring) both;
+  }
+
+  .podcast-card:active {
+    transform: scale(0.985);
+    border-color: var(--primary-border);
+  }
+
+  .podcast-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--info-soft);
+    color: var(--info-text);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .podcast-main {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .podcast-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .podcast-name {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .date-pill {
+    padding: 2px 8px;
+    border-radius: var(--radius-pill);
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  .podcast-ep {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.48;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .podcast-ep.empty {
+    color: var(--text-muted);
+    font-size: 13.5px;
+  }
+
+  /* 骨架屏加载动效 */
+  .skeleton {
+    border-radius: 16px;
+    height: 92px;
+    background: linear-gradient(90deg, var(--surface-subtle) 25%, var(--surface) 50%, var(--surface-subtle) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.25s ease-in-out infinite;
+  }
+
+  .skeleton.tall {
+    height: 76px;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  /* ===== 顶部轻提示 Toast ===== */
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 16px) scale(0.96);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 60;
+    max-width: min(420px, calc(100vw - 32px));
+    padding: 11px 16px;
+    border-radius: var(--radius-pill);
+    background: rgba(29, 26, 23, 0.92);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    color: #FAF7F2;
+    font-size: 14.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    box-shadow: var(--shadow-toast);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: opacity 0.22s ease, transform 0.28s var(--ease-spring);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .toast {
+      background: rgba(244, 239, 232, 0.94);
+      color: #1A1815;
+    }
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+
+  .toast svg {
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+  }
+
+  /* ===== 底部确认抽屉（替代原生 confirm 弹窗） ===== */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 13, 11, 0.44);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    z-index: 80;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+
+  .sheet-backdrop.show {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    background: var(--surface);
+    border-top-left-radius: 24px;
+    border-top-right-radius: 24px;
+    padding: 12px 20px calc(22px + env(safe-area-inset-bottom));
+    box-shadow: 0 -12px 36px rgba(0, 0, 0, 0.18);
+    transform: translateY(100%);
+    transition: transform 0.28s var(--ease-spring);
+  }
+
+  .sheet-backdrop.show .sheet {
+    transform: translateY(0);
+  }
+
+  .sheet-handle {
+    width: 38px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--border-strong);
+    margin: 0 auto 14px;
+  }
+
+  .sheet-title {
+    margin: 0 0 6px;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .sheet-desc {
+    margin: 0 0 18px;
+    font-size: 14.5px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+  }
+
+  .sheet-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .btn-danger-solid {
+    min-height: 48px;
+    padding: 10px 16px;
+    border: none;
+    border-radius: 14px;
+    background: var(--danger);
+    color: #FFFFFF;
+    font-size: 15.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform 0.12s var(--ease-spring), filter 0.14s ease;
+  }
+
+  .btn-danger-solid:active {
+    transform: scale(0.97);
+    filter: brightness(0.92);
+  }
+
+  /* ===== 旋转动画与减弱动效适配 ===== */
+  .spin {
+    animation: spin 0.85s linear infinite;
+  }
+
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<main class="app" id="appRoot">
+  <!-- 顶部标题 + 实时播报状态 + 个人身份胶囊 -->
+  <header class="header">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 10.5L12 3l9 7.5"></path>
+          <path d="M5.5 9.5V20a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1V9.5"></path>
+          <path d="M9.5 15a2.5 2.5 0 0 1 5 0"></path>
+          <circle cx="12" cy="18" r="0.85" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </div>
+      <div class="brand-text">
+        <h1>家里留言板</h1>
+        <div id="liveStatus" class="live-status">
+          <span id="liveDot" class="pulse-dot"></span>
+          <span id="liveStatusText">客厅音箱在线 · 留言立即播报</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="userPill" class="user-pill" title="当前发信身份">
+      <span id="userAvatar" class="user-avatar">家</span>
+      <span id="userName" class="user-name">家里人</span>
+      <svg class="user-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="6 9 12 15 18 9"></polyline>
+      </svg>
+      <select id="from" aria-label="选择发信人"></select>
+    </div>
+  </header>
+
+  <!-- 顶部 3-Tab 滑动分段控制器 -->
+  <div class="tabs-wrap">
+    <nav id="tabBar" class="tabs" data-idx="0" role="tablist" aria-label="功能切换">
+      <div class="tab-indicator" aria-hidden="true"></div>
+      <button id="tabMsg" class="tab-btn on" type="button" role="tab" aria-selected="true" aria-controls="panelMsg">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5L6 9H3v6h3l5 4V5z"></path>
+          <path d="M15.5 8.5a5 5 0 0 1 0 7"></path>
+          <path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"></path>
+        </svg>
+        <span>传声筒</span>
+        <span id="tabPendingBadge" class="tab-badge" hidden>0</span>
+      </button>
+      <button id="tabNote" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelNote">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path>
+          <path d="M8 8h8"></path>
+          <path d="M8 12h8"></path>
+          <path d="M8 16h5"></path>
+        </svg>
+        <span>记忆本</span>
+      </button>
+      <button id="tabMedia" class="tab-btn" type="button" role="tab" aria-selected="false" aria-controls="panelMedia">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path>
+          <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path>
+          <circle cx="12" cy="12" r="2"></circle>
+          <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path>
+          <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"></path>
+        </svg>
+        <span>节目单</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ========== Tab 1: 传声筒（待播提醒置顶可折叠 + 输入优先） ========== -->
+  <section id="panelMsg" class="panel" role="tabpanel" aria-labelledby="tabMsg">
+    <!-- 待播报折叠条（0 条彻底隐藏不占位；>=1 条置顶默认折叠，防重复留言） -->
+    <div id="pendingCard" class="card card-pending" hidden>
+      <button id="pendingToggle" class="pending-toggle" type="button" aria-expanded="false" aria-controls="pendingCollapse">
+        <span class="pending-toggle-left">
+          <span class="pulse-dot amber"></span>
+          <span class="pending-toggle-title">待播报</span>
+          <span id="plistCount" class="count-pill amber">0 条</span>
+          <span class="pending-toggle-sub">先看一眼，避免重复留言</span>
+        </span>
+        <span class="pending-toggle-right">
+          <span id="pendingToggleHint">展开</span>
+          <svg class="pending-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </span>
+      </button>
+      <div id="pendingCollapse" class="pending-collapse">
+        <div class="pending-collapse-inner">
+          <div id="plist" class="pending-list-pad"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 主发送卡片（首屏即用） -->
+    <div class="card card-composer">
+      <div class="card-head">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+          </svg>
+          <span>给客厅音箱传句话</span>
+        </h2>
+        <span class="muted">回话会推微信并记在下方</span>
+      </div>
+
+      <div id="nightStrip" class="night-strip" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path>
+        </svg>
+        <span>夜间免打扰时段（21:30–07:00），留言不会马上出声，请选明早时间或等家里人开口后播。</span>
+      </div>
+
+      <div class="input-box">
+        <textarea id="text" class="control" rows="3" maxlength="300" placeholder="写下想对家里说的话，客厅音箱会大声念出来…"></textarea>
+        <div class="input-foot">
+          <span class="input-hint">支持手机键盘语音输入</span>
+          <div class="input-meta-right">
+            <span id="textCount" class="char-count">0 / 300</span>
+            <button id="clearText" class="clear-pill" type="button" hidden>清空</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <span>快捷常用语</span>
+        </div>
+        <div class="chip-scroll">
+          <button class="chip-btn" type="button" data-t="回来吃饭了">回来吃饭了</button>
+          <button class="chip-btn" type="button" data-t="帮我取一下快递">帮我取一下快递</button>
+          <button class="chip-btn" type="button" data-t="早点休息">早点休息</button>
+        </div>
+      </div>
+
+      <div class="sub-block">
+        <div class="sub-label">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 13.5"></polyline>
+          </svg>
+          <span>播报时间</span>
+        </div>
+        <div class="chip-scroll" id="timeChipsDay">
+          <button class="time-chip picked" type="button" data-mode="now">立即播报</button>
+          <button class="time-chip" type="button" data-mode="m15">15 分钟后</button>
+          <button class="time-chip" type="button" data-mode="h1">1 小时后</button>
+          <button class="time-chip" type="button" data-mode="pick">选时间</button>
+        </div>
+        <div class="chip-scroll" id="timeChipsNight" hidden>
+          <button class="time-chip" type="button" data-mode="m700">明早 7:00</button>
+          <button class="time-chip" type="button" data-mode="m730">明早 7:30</button>
+          <button class="time-chip" type="button" data-mode="m800">明早 8:00</button>
+          <button class="time-chip" type="button" data-mode="pick">选时间</button>
+          <button class="time-chip" type="button" data-mode="piggy">有人说话后播</button>
+        </div>
+        <div id="timePickRow" class="time-pick-wrap" hidden>
+          <input type="time" id="timePick" aria-label="选择播报时间">
+          <div class="muted">选今天的时间，过了点自动顺延到明天；夜间（21:30–07:00）不可选</div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="send" class="btn-primary" type="button">
+          <svg id="sendIcon" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="22" y1="2" x2="11" y2="13"></line>
+            <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+          </svg>
+          <span id="sendText">发送给客厅音箱</span>
+        </button>
+      </div>
+
+      <div id="msg" class="status-box" role="status" aria-live="polite"></div>
+    </div>
+
+    <!-- 最近播报与回话记录 -->
+    <div class="card">
+      <div class="card-head">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+          </svg>
+          <span>最近记录 · 全家可见</span>
+        </h2>
+        <span id="hlistCount" class="count-pill">0 条</span>
+      </div>
+      <div id="hlist"></div>
+    </div>
+
+    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话同步推回微信。</div>
+  </section>
+
+  <!-- ========== Tab 2: 记忆本 ========== -->
+  <section id="panelNote" class="panel" role="tabpanel" aria-labelledby="tabNote" hidden>
+    <div class="card card-composer" id="noteComposerCard">
+      <div class="card-head">
+        <h2 class="card-title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          <span>家庭记忆本</span>
+        </h2>
+        <span class="muted">全屋共用 · 问音箱随时答</span>
+      </div>
+
+      <div id="editBanner" class="edit-banner" role="status">
+        <span class="edit-banner-left">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9"></path>
+            <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+          </svg>
+          <span>正在修改这条备忘</span>
+        </span>
+      </div>
+
+      <div class="input-box">
+        <textarea id="ntext" class="control note-input" rows="2" maxlength="300" placeholder="比如：护照放在书房抽屉里、空调滤网 12 月 1 号洗过"></textarea>
+        <div class="input-foot">
+          <span class="input-hint">勿记密码、银行卡或证件号</span>
+          <span id="noteCount" class="char-count">0 / 300</span>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button id="ncancel" class="btn-secondary" type="button" hidden>取消</button>
+        <button id="nsave" class="btn-primary" type="button">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          <span id="nsaveText">记下来</span>
+        </button>
+      </div>
+
+      <div id="nmsg" class="status-box" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="list-toolbar">
+      <span class="list-title">已经记下的事</span>
+      <span id="nlistCount" class="count-pill">共 0 条</span>
+    </div>
+
+    <div id="noteSearchWrap" class="search-wrap" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle>
+        <line x1="20" y1="20" x2="16.65" y2="16.65"></line>
+      </svg>
+      <input id="noteSearch" class="search-input" type="search" placeholder="搜索已记下的内容…" aria-label="搜索备忘">
+    </div>
+
+    <div id="nlist"></div>
+  </section>
+
+  <!-- ========== Tab 3: 节目单 ========== -->
+  <section id="panelMedia" class="panel" role="tabpanel" aria-labelledby="tabMedia" hidden>
+    <div class="media-hero">
+      <div class="media-hero-text">
+        <strong>对着音箱说「放 + 名字」就能听</strong>
+        <span>点击任意节目卡片可查看完整语音口令</span>
+      </div>
+      <button id="mediaRefresh" class="mini-btn" type="button" aria-label="刷新节目单">
+        <svg id="mediaRefreshIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="23 4 23 10 17 10"></polyline>
+          <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+        </svg>
+        <span>刷新</span>
+      </button>
+    </div>
+
+    <div class="media-section-head">
+      <h2 class="media-section-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path>
+          <path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path>
+          <circle cx="12" cy="12" r="2"></circle>
+          <path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path>
+          <path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"></path>
+        </svg>
+        <span>电台直播</span>
+      </h2>
+      <span id="radioCount" class="muted">实时探活</span>
+    </div>
+    <div id="mediaRadio" class="radio-grid"></div>
+
+    <div class="media-section-head">
+      <h2 class="media-section-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="23"></line>
+          <line x1="8" y1="23" x2="16" y2="23"></line>
+        </svg>
+        <span>播客订阅</span>
+      </h2>
+      <span class="muted">播完可说「放上一期」</span>
+    </div>
+    <div id="mediaPodcast" class="podcast-list"></div>
+
+    <div class="foot-note" style="margin-top:16px">也可直接问音箱「有哪些电台」或「有哪些播客」，听完说「第二个」即播。</div>
+  </section>
+</main>
+
+<!-- 轻提示 Toast -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<!-- 底部确认抽屉 -->
+<div id="confirmSheet" class="sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" aria-hidden="true">
+  <div class="sheet">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <h3 id="sheetTitle" class="sheet-title">确认操作</h3>
+    <p id="sheetDesc" class="sheet-desc"></p>
+    <div class="sheet-actions">
+      <button id="sheetCancel" class="btn-secondary" type="button">再想想</button>
+      <button id="sheetOk" class="btn-danger-solid" type="button">确认</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const PEOPLE = ["阿明"];
+const BASE = location.pathname.replace(/\/+$/, '');
+const $ = id => document.getElementById(id);
+
+const ICONS = {
+  loading: '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-6.2-8.56"></path></svg>',
+  success: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="8.5 12.5 11 15 16 9.5"></polyline></svg>',
+  held: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"></path></svg>',
+  error: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><line x1="12" y1="8" x2="12" y2="12.5"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15.5 14"></polyline></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"></path></svg>',
+  trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>',
+  emptyNote: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M8 9h8"></path><path d="M8 13h6"></path></svg>',
+  radio: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"></path><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"></path><circle cx="12" cy="12" r="2"></circle><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"></path><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"></path></svg>',
+  podcast: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><line x1="12" y1="19" x2="12" y2="23"></line><line x1="8" y1="23" x2="16" y2="23"></line></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path></svg>',
+  inbox: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>'
+};
+
+// ---- Toast 轻提示 ----
+let toastTimer = null;
+function showToast(text, iconKey = 'success', ms = 2600) {
+  const el = $('toast');
+  el.innerHTML = ICONS[iconKey] || '';
+  const span = document.createElement('span');
+  span.textContent = text;
+  el.appendChild(span);
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}
+
+// ---- 底部确认抽屉 ----
+let sheetResolve = null;
+function askConfirm({ title, desc, okText = '确认', cancelText = '再想想' }) {
+  return new Promise(resolve => {
+    sheetResolve = resolve;
+    $('sheetTitle').textContent = title;
+    $('sheetDesc').textContent = desc;
+    $('sheetOk').textContent = okText;
+    $('sheetCancel').textContent = cancelText;
+    const bd = $('confirmSheet');
+    bd.classList.add('show');
+    bd.setAttribute('aria-hidden', 'false');
+  });
+}
+function closeSheet(val) {
+  const bd = $('confirmSheet');
+  bd.classList.remove('show');
+  bd.setAttribute('aria-hidden', 'true');
+  if (sheetResolve) {
+    const r = sheetResolve;
+    sheetResolve = null;
+    r(val);
+  }
+}
+$('sheetCancel').onclick = () => closeSheet(false);
+$('sheetOk').onclick = () => closeSheet(true);
+$('confirmSheet').onclick = (e) => { if (e.target === $('confirmSheet')) closeSheet(false); };
+
+function setStatus(el, type, text) {
+  if (!type || !text) {
+    el.className = 'status-box';
+    el.innerHTML = '';
+    return;
+  }
+  el.className = 'status-box show ' + type;
+  const span = document.createElement('span');
+  span.textContent = text;
+  el.innerHTML = ICONS[type] || '';
+  el.appendChild(span);
+}
+
+function safeStorageGet(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function safeStorageSet(key, val) {
+  try { localStorage.setItem(key, val); } catch {}
+}
+function formatTime(raw) {
+  if (!raw) return '';
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})/.exec(String(raw));
+  return m ? (m[1] + ' ' + m[2]) : String(raw);
+}
+
+// ---- 发信身份初始化（单人直显胶囊，多人可切换） ----
+const sel = $('from');
+const listPeople = Array.isArray(PEOPLE) && PEOPLE.length ? PEOPLE : ['家里人'];
+listPeople.forEach(name => {
+  const opt = document.createElement('option');
+  opt.value = name;
+  opt.textContent = name;
+  sel.appendChild(opt);
+});
+const savedFrom = safeStorageGet('relayFrom');
+sel.value = (savedFrom && listPeople.includes(savedFrom)) ? savedFrom : listPeople[0];
+function syncIdentityPill() {
+  const name = sel.value || listPeople[0];
+  $('userName').textContent = name;
+  $('userAvatar').textContent = name.slice(0, 1);
+}
+if (listPeople.length > 1) {
+  $('userPill').classList.add('multi');
+} else {
+  sel.disabled = true;
+}
+syncIdentityPill();
+sel.onchange = () => {
+  safeStorageSet('relayFrom', sel.value);
+  syncIdentityPill();
+};
+
+// ---- 传声筒输入与快捷语 ----
+const textInput = $('text');
+const textCount = $('textCount');
+const clearTextBtn = $('clearText');
+const chipBtns = Array.from(document.querySelectorAll('.chip-btn'));
+
+function autoGrow(el, minH) {
+  el.style.height = 'auto';
+  el.style.height = Math.max(minH, Math.min(el.scrollHeight, 220)) + 'px';
+}
+
+function syncTextMeta() {
+  const len = textInput.value.length;
+  textCount.textContent = len + ' / 300';
+  textCount.classList.toggle('near-limit', len >= 260);
+  clearTextBtn.hidden = len === 0;
+  chipBtns.forEach(b => b.classList.toggle('picked', textInput.value === b.dataset.t));
+  autoGrow(textInput, 98);
+}
+
+textInput.addEventListener('input', () => {
+  syncTextMeta();
+  if (textInput.value.length > 0) setStatus($('msg'), null, '');
+});
+
+clearTextBtn.onclick = () => {
+  textInput.value = '';
+  syncTextMeta();
+  textInput.focus();
+};
+
+chipBtns.forEach(btn => {
+  btn.onclick = () => {
+    textInput.value = btn.dataset.t || '';
+    syncTextMeta();
+    setStatus($('msg'), null, '');
+  };
+});
+syncTextMeta();
+
+// ---- 播报时间选择 ----
+let schedMode = 'now';
+const timeChips = Array.from(document.querySelectorAll('.time-chip'));
+const timePickRow = $('timePickRow');
+const timePick = $('timePick');
+
+timeChips.forEach(b => {
+  b.onclick = () => {
+    schedMode = b.dataset.mode;
+    timeChips.forEach(x => x.classList.toggle('picked', x === b));
+    timePickRow.hidden = schedMode !== 'pick';
+    if (schedMode === 'pick' && !timePick.value) {
+      const d = new Date(Date.now() + 30 * 60000);
+      timePick.value = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+  };
+});
+
+function chosenDeliverAt() {
+  const nowMs = Date.now();
+  if (schedMode === 'm15') return Math.floor((nowMs + 15 * 60000) / 1000);
+  if (schedMode === 'h1') return Math.floor((nowMs + 3600000) / 1000);
+  if (schedMode === 'pick') {
+    if (!timePick.value) return null;
+    const parts = timePick.value.split(':');
+    const d = new Date();
+    d.setHours(Number(parts[0]), Number(parts[1]), 0, 0);
+    if (d.getTime() <= nowMs) d.setDate(d.getDate() + 1);
+    return Math.floor(d.getTime() / 1000);
+  }
+  if (schedMode === 'm700' || schedMode === 'm730' || schedMode === 'm800') {
+    const target = { m700: [7, 0], m730: [7, 30], m800: [8, 0] }[schedMode];
+    const d = new Date();
+    d.setHours(target[0], target[1], 0, 0);
+    if (d.getTime() <= nowMs) d.setDate(d.getDate() + 1);
+    return Math.floor(d.getTime() / 1000);
+  }
+  return null;
+}
+
+// ---- 昼夜时段判定 ----
+function isNightNow() {
+  const d = new Date();
+  const t = d.getHours() * 60 + d.getMinutes();
+  return t >= 21 * 60 + 30 || t < 7 * 60;
+}
+function inNightWindow(tsSec) {
+  const d = new Date(tsSec * 1000);
+  const t = d.getHours() * 60 + d.getMinutes();
+  return t >= 21 * 60 + 30 || t < 7 * 60;
+}
+function fmtWhen(tsSec) {
+  const d = new Date(tsSec * 1000);
+  const day = d.getDate() === new Date().getDate() ? '今天' : '明天';
+  return day + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function syncDayNightUI() {
+  if (isNightNow()) {
+    $('liveStatus').classList.add('night');
+    $('liveDot').classList.add('amber');
+    $('liveStatusText').textContent = '夜间免打扰 · 留言将预约明早';
+    $('nightStrip').hidden = false;
+    $('timeChipsDay').hidden = true;
+    $('timeChipsNight').hidden = false;
+    schedMode = 'm730';
+    timeChips.forEach(x => x.classList.toggle('picked', x.dataset.mode === 'm730'));
+  } else {
+    $('liveStatus').classList.remove('night');
+    $('liveDot').classList.remove('amber');
+    $('liveStatusText').textContent = '客厅音箱在线 · 留言立即播报';
+    $('nightStrip').hidden = true;
+    $('timeChipsDay').hidden = false;
+    $('timeChipsNight').hidden = true;
+  }
+}
+syncDayNightUI();
+
+// ---- 发送留言 ----
+let isSending = false;
+$('send').onclick = async () => {
+  if (isSending) return;
+  const text = textInput.value.trim();
+  if (!text) {
+    setStatus($('msg'), 'error', '先写点想对家里说的话吧');
+    textInput.focus();
+    return;
+  }
+
+  const deliverAt = chosenDeliverAt();
+  if (deliverAt && inNightWindow(deliverAt)) {
+    setStatus($('msg'), 'error', '这个时间在夜间免打扰时段（21:30–07:00），请换个白天时间');
+    return;
+  }
+
+  isSending = true;
+  $('send').disabled = true;
+  $('sendText').textContent = '正在发送…';
+  setStatus($('msg'), 'loading', '正在传给客厅音箱…');
+
+  try {
+    const payload = { fromName: sel.value, text };
+    if (deliverAt) payload.deliverAt = deliverAt;
+    const r = await fetch(BASE + '/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) {
+      let okMsg = '已发送，客厅音箱马上播报';
+      let kind = 'success';
+      if (j.scheduled && j.deliverAt) {
+        okMsg = '已预约，将在 ' + fmtWhen(j.deliverAt) + ' 播报';
+      } else if (j.held) {
+        okMsg = '已暂存，明早家里有人说话后播报';
+        kind = 'held';
+      }
+      setStatus($('msg'), kind, okMsg);
+      showToast(okMsg, kind);
+      textInput.value = '';
+      syncTextMeta();
+      schedMode = isNightNow() ? 'm730' : 'now';
+      timeChips.forEach(x => x.classList.toggle('picked', x.dataset.mode === schedMode));
+      timePickRow.hidden = true;
+      loadPending();
+      startFastPoll();
+    } else {
+      setStatus($('msg'), 'error', '发送失败：' + (j.error || ('请求异常 ' + r.status)));
+    }
+  } catch {
+    setStatus($('msg'), 'error', '发送失败：网络不太稳，请稍后再试');
+  } finally {
+    isSending = false;
+    $('send').disabled = false;
+    $('sendText').textContent = '发送给客厅音箱';
+  }
+};
+
+// ---- 待播报 & 最近记录 ----
+async function loadPending() {
+  try {
+    const r = await fetch(BASE + '/pending');
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) {
+      renderPending(j.items || []);
+      renderHistory(j.history || []);
+    }
+  } catch {}
+}
+
+let pendingExpanded = false;
+function syncPendingCollapse() {
+  const card = $('pendingCard');
+  card.classList.toggle('open', pendingExpanded);
+  $('pendingToggle').setAttribute('aria-expanded', String(pendingExpanded));
+  $('pendingToggleHint').textContent = pendingExpanded ? '收起' : '展开';
+}
+$('pendingToggle').onclick = () => {
+  pendingExpanded = !pendingExpanded;
+  syncPendingCollapse();
+};
+
+function renderPending(items) {
+  const card = $('pendingCard');
+  const badge = $('tabPendingBadge');
+  $('plistCount').textContent = items.length + ' 条';
+  badge.textContent = String(items.length);
+  badge.hidden = items.length === 0;
+  card.hidden = items.length === 0;
+  if (!items.length) {
+    pendingExpanded = false;
+    syncPendingCollapse();
+  }
+  const box = $('plist');
+  box.innerHTML = '';
+  if (!items.length) return;
+
+  items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'feed-item';
+
+    const top = document.createElement('div');
+    top.className = 'feed-top';
+
+    const who = document.createElement('span');
+    who.className = 'feed-sender';
+    who.innerHTML = '<span class="sender-dot"></span>';
+    const whoName = document.createElement('span');
+    whoName.textContent = it.fromName;
+    who.appendChild(whoName);
+
+    const when = document.createElement('span');
+    when.className = 'tag-pill sched';
+    when.textContent = it.deliverAt ? (fmtWhen(it.deliverAt) + ' 播报') : (it.state === 'held' ? '等有人说话后播' : '即将播报');
+
+    top.appendChild(who);
+    top.appendChild(when);
+
+    const body = document.createElement('div');
+    body.className = 'feed-body';
+    body.textContent = it.text;
+
+    const actions = document.createElement('div');
+    actions.className = 'feed-actions';
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mini-btn danger';
+    btn.innerHTML = ICONS.trash + '<span>取消这条</span>';
+    btn.onclick = async () => {
+      const ok = await askConfirm({
+        title: '取消这条待播留言？',
+        desc: '「' + String(it.text || '').slice(0, 40) + '」将不会再在客厅播报。',
+        okText: '确认取消'
+      });
+      if (!ok) return;
+      btn.disabled = true;
+      try {
+        const r = await fetch(BASE + '/pending/cancel', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: it.id })
+        });
+        const j = await r.json().catch(() => ({}));
+        if (j.ok) {
+          showToast('已取消这条留言', 'success');
+          loadPending();
+        } else {
+          showToast('取消失败：' + (j.error || ('请求异常 ' + r.status)), 'error');
+          btn.disabled = false;
+        }
+      } catch {
+        showToast('取消失败：网络不太稳', 'error');
+        btn.disabled = false;
+      }
+    };
+    actions.appendChild(btn);
+
+    row.appendChild(top);
+    row.appendChild(body);
+    row.appendChild(actions);
+    box.appendChild(row);
+  });
+}
+
+function fmtClock(ts) {
+  if (!ts) return '';
+  const d = new Date(ts * 1000);
+  const today = new Date();
+  const sameDay = d.getDate() === today.getDate() && d.getMonth() === today.getMonth() && d.getFullYear() === today.getFullYear();
+  return (sameDay ? '' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+function renderHistory(items) {
+  $('hlistCount').textContent = items.length + ' 条';
+  const box = $('hlist');
+  box.innerHTML = '';
+  if (!items.length) {
+    box.innerHTML = '<div class="compact-empty">' + ICONS.inbox + '<span>还没有播报记录，家里人的回话会显示在这里</span></div>';
+    return;
+  }
+  const nowS = Date.now() / 1000;
+  items.forEach(it => {
+    const row = document.createElement('div');
+    row.className = 'feed-item';
+
+    const top = document.createElement('div');
+    top.className = 'feed-top';
+
+    const who = document.createElement('span');
+    who.className = 'feed-sender';
+    who.innerHTML = '<span class="sender-dot"></span>';
+    const whoName = document.createElement('span');
+    whoName.textContent = it.fromName;
+    who.appendChild(whoName);
+
+    const st = document.createElement('span');
+    if (it.status === 'replied') {
+      st.className = 'tag-pill replied';
+      st.textContent = '已回复 ' + fmtClock(it.replyAt);
+    } else if (it.status === 'noreply') {
+      st.className = 'tag-pill noreply';
+      st.textContent = '已播 · 暂无回复';
+    } else if (it.status === 'expired') {
+      st.className = 'tag-pill expired';
+      st.textContent = '未播 · 已过期';
+    } else if (nowS - (it.spokenAt || nowS) > 90) {
+      st.className = 'tag-pill noreply';
+      st.textContent = '已播 · 暂无回复';
+    } else {
+      st.className = 'tag-pill waiting';
+      st.innerHTML = '<span class="pulse-dot blue"></span><span>等回复中</span>';
+    }
+
+    top.appendChild(who);
+    top.appendChild(st);
+
+    const body = document.createElement('div');
+    body.className = 'feed-body';
+    body.textContent = it.text;
+
+    row.appendChild(top);
+    row.appendChild(body);
+
+    if (it.status === 'replied' && it.replyText) {
+      const rp = document.createElement('div');
+      rp.className = 'reply-bubble';
+      const lbl = document.createElement('span');
+      lbl.className = 'reply-label';
+      lbl.textContent = '客厅回话';
+      const txt = document.createElement('span');
+      txt.textContent = it.replyText;
+      rp.appendChild(lbl);
+      rp.appendChild(txt);
+      row.appendChild(rp);
+    }
+    box.appendChild(row);
+  });
+}
+
+let fastUntil = 0;
+function startFastPoll() { fastUntil = Date.now() + 75000; }
+setInterval(() => { if (Date.now() < fastUntil) loadPending(); }, 4000);
+loadPending();
+setInterval(loadPending, 30000);
+
+// ---- 记忆本 ----
+let allNotes = [];
+let editingId = null;
+let isSavingNote = false;
+const noteInput = $('ntext');
+const noteCount = $('noteCount');
+const noteSearch = $('noteSearch');
+
+function syncNoteMeta() {
+  const len = noteInput.value.length;
+  noteCount.textContent = len + ' / 300';
+  noteCount.classList.toggle('near-limit', len >= 260);
+  autoGrow(noteInput, 82);
+}
+
+noteInput.addEventListener('input', () => {
+  syncNoteMeta();
+  if (noteInput.value.length > 0) setStatus($('nmsg'), null, '');
+});
+
+noteSearch.addEventListener('input', () => renderNotesList());
+
+function setEditMode(note) {
+  if (note) {
+    editingId = note.id;
+    noteInput.value = note.text || '';
+    $('nsaveText').textContent = '保存修改';
+    $('ncancel').hidden = false;
+    $('editBanner').classList.add('show');
+    $('noteComposerCard').classList.add('card-edit-active');
+    syncNoteMeta();
+    highlightEditingCard();
+    $('noteComposerCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    noteInput.focus();
+  } else {
+    editingId = null;
+    noteInput.value = '';
+    $('nsaveText').textContent = '记下来';
+    $('ncancel').hidden = true;
+    $('editBanner').classList.remove('show');
+    $('noteComposerCard').classList.remove('card-edit-active');
+    syncNoteMeta();
+    highlightEditingCard();
+  }
+}
+
+function highlightEditingCard() {
+  document.querySelectorAll('.note-card').forEach(card => {
+    card.classList.toggle('is-editing', editingId !== null && String(card.dataset.id) === String(editingId));
+  });
+}
+
+$('ncancel').onclick = () => {
+  setEditMode(null);
+  setStatus($('nmsg'), null, '');
+};
+
+function renderNotesList() {
+  const listEl = $('nlist');
+  const q = (noteSearch.value || '').trim().toLowerCase();
+  const filtered = q ? allNotes.filter(n => String(n.text || '').toLowerCase().includes(q)) : allNotes;
+  $('nlistCount').textContent = q ? (filtered.length + ' / ' + allNotes.length + ' 条') : ('共 ' + allNotes.length + ' 条');
+  $('noteSearchWrap').hidden = allNotes.length < 4 && !q;
+  listEl.innerHTML = '';
+
+  if (!allNotes.length) {
+    listEl.innerHTML =
+      '<div class="empty-state">' +
+      ICONS.emptyNote +
+      '<p>还没有记下任何事。<br>比如证件放哪了、车停几号位，随手记给全家用。</p></div>';
+    return;
+  }
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty-state';
+    const p = document.createElement('p');
+    p.textContent = '没有找到包含「' + q + '」的备忘';
+    empty.appendChild(p);
+    listEl.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((n, idx) => {
+    const card = document.createElement('article');
+    card.className = 'note-card';
+    card.dataset.id = n.id;
+    card.style.animationDelay = Math.min(idx * 25, 160) + 'ms';
+
+    const body = document.createElement('div');
+    body.className = 'note-body';
+    body.textContent = n.text || '';
+
+    const foot = document.createElement('div');
+    foot.className = 'note-foot';
+
+    const timeEl = document.createElement('span');
+    timeEl.className = 'note-time';
+    timeEl.innerHTML = ICONS.clock;
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = formatTime(n.updatedAt);
+    timeEl.appendChild(timeSpan);
+
+    const ops = document.createElement('div');
+    ops.className = 'note-ops';
+
+    const editBtn = document.createElement('button');
+    editBtn.type = 'button';
+    editBtn.className = 'mini-btn';
+    editBtn.innerHTML = ICONS.edit + '<span>编辑</span>';
+    editBtn.onclick = () => {
+      setStatus($('nmsg'), null, '');
+      setEditMode(n);
+    };
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'mini-btn danger';
+    delBtn.innerHTML = ICONS.trash + '<span>删除</span>';
+    delBtn.onclick = async () => {
+      const ok = await askConfirm({
+        title: '删掉这条备忘？',
+        desc: '「' + String(n.text || '').slice(0, 48) + '」删除后音箱将不再记得。',
+        okText: '确认删除'
+      });
+      if (!ok) return;
+      delBtn.disabled = true;
+      editBtn.disabled = true;
+      try {
+        const dr = await fetch(BASE + '/notes/del', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: n.id })
+        });
+        const dj = await dr.json().catch(() => ({}));
+        if (dj.ok) {
+          if (editingId === n.id) setEditMode(null);
+          showToast('已删掉这条备忘', 'success');
+          loadNotes();
+        } else {
+          setStatus($('nmsg'), 'error', '删除失败：' + (dj.error || ('请求异常 ' + dr.status)));
+          delBtn.disabled = false;
+          editBtn.disabled = false;
+        }
+      } catch {
+        setStatus($('nmsg'), 'error', '删除失败：网络不太稳，请稍后再试');
+        delBtn.disabled = false;
+        editBtn.disabled = false;
+      }
+    };
+
+    ops.appendChild(editBtn);
+    ops.appendChild(delBtn);
+    foot.appendChild(timeEl);
+    foot.appendChild(ops);
+    card.appendChild(body);
+    card.appendChild(foot);
+    listEl.appendChild(card);
+  });
+  highlightEditingCard();
+}
+
+async function loadNotes() {
+  const listEl = $('nlist');
+  if (!allNotes.length) {
+    listEl.innerHTML = '<div class="skeleton tall" style="margin-bottom:10px"></div><div class="skeleton tall"></div>';
+  }
+  try {
+    const r = await fetch(BASE + '/notes');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json().catch(() => ({}));
+    allNotes = Array.isArray(j.notes) ? j.notes : [];
+    renderNotesList();
+  } catch {
+    listEl.innerHTML = '';
+    const errBox = document.createElement('div');
+    errBox.className = 'empty-state';
+    errBox.innerHTML = '<p>记忆本读取失败，网络可能有点慢。</p>';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'btn-secondary';
+    retry.style.marginTop = '14px';
+    retry.textContent = '重新加载';
+    retry.onclick = loadNotes;
+    errBox.appendChild(retry);
+    listEl.appendChild(errBox);
+  }
+}
+
+$('nsave').onclick = async () => {
+  if (isSavingNote) return;
+  const text = noteInput.value.trim();
+  if (!text) {
+    setStatus($('nmsg'), 'error', '先写点内容吧');
+    noteInput.focus();
+    return;
+  }
+
+  isSavingNote = true;
+  $('nsave').disabled = true;
+  const wasEditing = editingId !== null;
+  $('nsaveText').textContent = wasEditing ? '正在保存…' : '正在记下…';
+  setStatus($('nmsg'), 'loading', '正在保存到家里记忆本…');
+
+  try {
+    const r = await fetch(BASE + '/notes/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: editingId, text })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (j.ok) {
+      const doneMsg = j.action === 'updated' ? '备忘已更新' : '已记到家庭记忆本';
+      setStatus($('nmsg'), 'success', doneMsg);
+      showToast(doneMsg, 'success');
+      setEditMode(null);
+      loadNotes();
+    } else {
+      setStatus($('nmsg'), 'error', '保存失败：' + (j.error || ('请求异常 ' + r.status)));
+    }
+  } catch {
+    setStatus($('nmsg'), 'error', '保存失败：网络不太稳，请稍后再试');
+  } finally {
+    isSavingNote = false;
+    $('nsave').disabled = false;
+    $('nsaveText').textContent = editingId !== null ? '保存修改' : '记下来';
+  }
+};
+
+// ---- 节目单 ----
+let mediaLoadedOnce = false;
+let mediaLoading = false;
+
+function renderMediaSkeleton() {
+  $('mediaRadio').innerHTML =
+    '<div class="skeleton"></div><div class="skeleton"></div>' +
+    '<div class="skeleton"></div><div class="skeleton"></div>';
+  $('mediaPodcast').innerHTML =
+    '<div class="skeleton tall"></div><div class="skeleton tall"></div>';
+}
+
+async function loadMedia(forceRefresh = false) {
+  if (mediaLoading) return;
+  mediaLoading = true;
+  const icon = $('mediaRefreshIcon');
+  const btn = $('mediaRefresh');
+  icon.classList.add('spin');
+  btn.disabled = true;
+  if (!mediaLoadedOnce) renderMediaSkeleton();
+
+  try {
+    const url = BASE + '/media' + (forceRefresh ? '?refresh=1' : '');
+    const r = await fetch(url);
+    const j = await r.json().catch(() => ({}));
+    if (!j.ok) throw new Error('bad');
+    mediaLoadedOnce = true;
+    renderRadios(j.radio || []);
+    renderPodcasts(j.podcast || []);
+    if (forceRefresh) showToast('节目单状态已刷新', 'success', 1800);
+  } catch {
+    $('mediaRadio').innerHTML = '<div class="empty-state" style="grid-column:1/-1"><p>节目单加载失败，点右上角刷新重试</p></div>';
+    $('mediaPodcast').innerHTML = '';
+  } finally {
+    mediaLoading = false;
+    icon.classList.remove('spin');
+    btn.disabled = false;
+  }
+}
+
+function renderRadios(items) {
+  const box = $('mediaRadio');
+  box.innerHTML = '';
+  const onlineN = items.filter(x => x.online).length;
+  $('radioCount').textContent = items.length ? (onlineN + ' / ' + items.length + ' 在线') : '暂无';
+  if (!items.length) {
+    box.innerHTML = '<div class="empty-state" style="grid-column:1/-1"><p>暂未配置电台</p></div>';
+    return;
+  }
+  items.forEach((it, idx) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'radio-card';
+    card.style.animationDelay = Math.min(idx * 30, 180) + 'ms';
+
+    const top = document.createElement('div');
+    top.className = 'radio-top';
+
+    const ic = document.createElement('span');
+    ic.className = 'radio-icon' + (it.online ? '' : ' off');
+    ic.innerHTML = ICONS.radio;
+
+    const st = document.createElement('span');
+    st.className = 'status-chip ' + (it.online ? 'on' : 'off');
+    st.innerHTML = (it.online ? '<span class="pulse-dot"></span>' : '<span class="pulse-dot amber"></span>') +
+      '<span>' + (it.online ? '可播' : '未通') + '</span>';
+
+    top.appendChild(ic);
+    top.appendChild(st);
+
+    const name = document.createElement('div');
+    name.className = 'radio-name';
+    name.textContent = it.name;
+
+    card.appendChild(top);
+    card.appendChild(name);
+
+    if (it.currentProgram) {
+      const epg = document.createElement('div');
+      epg.className = 'radio-epg';
+      const tag = document.createElement('span');
+      tag.className = 'radio-epg-tag';
+      tag.textContent = '在播';
+      const prog = document.createElement('span');
+      prog.textContent = it.currentProgram;
+      epg.appendChild(tag);
+      epg.appendChild(prog);
+      if (it.currentSlot) {
+        const slot = document.createElement('span');
+        slot.className = 'radio-epg-slot';
+        slot.textContent = it.currentSlot;
+        epg.appendChild(slot);
+      }
+      card.appendChild(epg);
+    } else {
+      const cue = document.createElement('div');
+      cue.className = 'voice-cue';
+      cue.textContent = '说「放' + it.name + '」';
+      card.appendChild(cue);
+    }
+
+    card.onclick = () => showToast('对音箱说：「小爱同学，放' + it.name + '」', 'mic', 3000);
+    box.appendChild(card);
+  });
+}
+
+function renderPodcasts(items) {
+  const box = $('mediaPodcast');
+  box.innerHTML = '';
+  if (!items.length) {
+    box.innerHTML = '<div class="empty-state"><p>暂未配置播客</p></div>';
+    return;
+  }
+  items.forEach((it, idx) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'podcast-card';
+    card.style.animationDelay = Math.min(idx * 35, 180) + 'ms';
+
+    const ic = document.createElement('span');
+    ic.className = 'podcast-icon';
+    ic.innerHTML = ICONS.podcast;
+
+    const main = document.createElement('div');
+    main.className = 'podcast-main';
+
+    const top = document.createElement('div');
+    top.className = 'podcast-top';
+
+    const name = document.createElement('span');
+    name.className = 'podcast-name';
+    name.textContent = it.name;
+    top.appendChild(name);
+
+    if (it.latestDate) {
+      const dt = document.createElement('span');
+      dt.className = 'date-pill';
+      dt.textContent = it.latestDate;
+      top.appendChild(dt);
+    }
+
+    const ep = document.createElement('div');
+    ep.className = 'podcast-ep' + (it.latestTitle ? '' : ' empty');
+    ep.textContent = it.latestTitle || '点播一次后自动同步最新一集';
+
+    main.appendChild(top);
+    main.appendChild(ep);
+    card.appendChild(ic);
+    card.appendChild(main);
+    card.onclick = () => showToast('对音箱说：「小爱同学，放' + it.name + '」', 'mic', 3000);
+    box.appendChild(card);
+  });
+}
+
+$('mediaRefresh').onclick = () => loadMedia(true);
+
+// ---- Tab 切换（平滑滑动指示器） ----
+const TAB_MAP = [
+  { key: 'msg', btn: 'tabMsg', panel: 'panelMsg' },
+  { key: 'note', btn: 'tabNote', panel: 'panelNote' },
+  { key: 'media', btn: 'tabMedia', panel: 'panelMedia' }
+];
+
+function showTab(which) {
+  const idx = TAB_MAP.findIndex(t => t.key === which);
+  const safeIdx = idx >= 0 ? idx : 0;
+  $('tabBar').dataset.idx = String(safeIdx);
+
+  TAB_MAP.forEach((t, i) => {
+    const on = i === safeIdx;
+    $(t.panel).hidden = !on;
+    $(t.btn).classList.toggle('on', on);
+    $(t.btn).setAttribute('aria-selected', String(on));
+  });
+
+  if (which === 'note') loadNotes();
+  if (which === 'media') loadMedia(false);
+}
+
+$('tabMsg').onclick = () => showTab('msg');
+$('tabNote').onclick = () => showTab('note');
+$('tabMedia').onclick = () => showTab('media');
+</script>
+</body>
+</html>
