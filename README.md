@@ -6,7 +6,7 @@
 >
 > **当前版本：v1.1**（[更新记录](CHANGELOG.md)）
 >
-> ![License](https://img.shields.io/badge/License-MIT-green.svg) ![Version](https://img.shields.io/badge/version-v1.1-blue.svg) ![Device](https://img.shields.io/badge/%E8%AE%BE%E5%A4%87-%E5%B0%8F%E7%88%B1%E9%9F%B3%E7%AE%B1Pro%20LX06-orange.svg) ![访问量](https://komarev.com/ghpvc/?username=Xiaoyf71-xiaoai-ai-hub&label=%E8%AE%BF%E9%97%AE%E9%87%8F&color=8e44ad&style=flat)
+> ![License](https://img.shields.io/badge/License-MIT-green.svg) ![Version](https://img.shields.io/badge/version-v1.1-blue.svg) ![Device](https://img.shields.io/badge/%E8%AE%BE%E5%A4%87-%E5%B0%8F%E7%88%B1%E9%9F%B3%E7%AE%B1Pro%20LX06-orange.svg) ![访问量](https://komarev.com/ghpvc/?username=Xiaoyf71-xiaoai-ai-hub&label=visitors&color=8e44ad&style=flat)
 
 ---
 
