@@ -36,8 +36,10 @@
    - 火山引擎 Ark：开通 `DeepSeek-V4.1-Flash-Economy` 与
      `DeepSeek-V4.1-Flash`，并激活「联网内容插件」（联网搜索用）。
    - DeepSeek 官方：仅作搜索链第二跳（原生搜索）。
-4. **Server酱 Turbo**：每个家人自己微信扫码绑定，复制自己的 SendKey；
-   机主用 `scripts/fill-serverchan.sh` 录入（名字与留言页名单必须一字不差）。
+4. **企业微信（微信推送）**：注册企业微信（个人未认证即可），建自建应用；
+   设置可信域名（归属认证即可、无需备案）解锁可信 IP，再填服务器公网 IP；
+   家人扫码关注微信插件。机主用 `scripts/fill-wecom.sh` 录入三项凭据，
+   家人的成员账号（userid）写进 `secrets.json` 的 `WECOM_USERS`（见加家人指南）。
 5. **Docker**：主机上装好 Docker（作者用 29.x + 国内镜像加速）。
 
 ## 部署步骤
@@ -87,7 +89,7 @@ scripts/fill-snkey.sh        # SenseNova key
 scripts/fill-arkkey.sh       # 火山 Ark key
 scripts/fill-dskey.sh        # DeepSeek 官方 key
 scripts/fill-passtoken.sh    # 小米 passToken
-scripts/fill-serverchan.sh   # 家人 Server酱 SendKey（逐人录入）
+scripts/fill-wecom.sh       # 企业微信凭据（CorpID / AgentId / Secret）
 ```
 
 `TTS_SECRET` 与 `RELAY_SECRET` 用随机串填充，例如：
@@ -97,7 +99,7 @@ python3 -c "import secrets; print(secrets.token_hex(16))"  # TTS_SECRET（128 �
 python3 -c "import secrets; print(secrets.token_hex(16))"  # RELAY_SECRET（32 位 hex）
 ```
 
-填完**重启 migpt 容器**（密钥在启动时读入；Server酱 key 例外，主程序会监听
+填完**重启 migpt 容器**（密钥在启动时读入；企微凭据例外，主程序会监听
 `secrets.json` 改动自动重载）。
 
 ### 5. 装 Python 依赖并生成服务密钥文件
@@ -157,8 +159,8 @@ docker logs migpt --tail 20          # 应看到登录成功与轮询
 scripts/show-log.sh                  # 看 [CHAIN] 链路日志
 python3 tests/notes_harness.py       # 45/45
 python3 tests/push_harness.py        # 40/40
-python3 tests/media_harness.py       # 44/44
-python3 tests/test_relay.py          # 72/72
+python3 tests/media_harness.py       # 46/46
+python3 tests/test_relay.py          # 89/89
 ```
 
 再做一次真机验收：对音箱说「放中国之声」、在留言页发一条消息并让家里人回一句、
@@ -166,7 +168,7 @@ python3 tests/test_relay.py          # 72/72
 
 ## 无法自动化的部分（说清楚）
 
-- passToken 获取、API 实名开通与模型/插件激活、Server酱微信扫码绑定、
+- passToken 获取、API 实名开通与模型/插件激活、企业微信应用配置与微信插件扫码、
   云主机购买与安全组放行——全部是账号绑定的手工步。
 - `install.sh` 目前只是步骤大纲，逐段可执行化是后续工作；不要指望一次运行装完。
 

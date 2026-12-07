@@ -9,7 +9,7 @@ const PASSTOKEN = SECRETS.PASSTOKEN;
 const TTS_SECRET = SECRETS.TTS_SECRET;
 
 /**
- * MiGPT-Next-2 配置（华为 Flexus L / YOUR-SERVER-IP）开源版 v1.0
+ * MiGPT-Next-2 配置（华为 Flexus L / YOUR-SERVER-IP）开源版 v1.1
  * 双线路自动故障转移：商汤 SenseNova(deepseek-flash) → DeepSeek 官方(deepseek-flash)
  * 时效问题走 DeepSeek 原生联网搜索（/anthropic 端点），失败回落普通链。
  * 慢响应占位：普通问题 3 秒未出结果先播「正在思考中」；搜索问题先播「我查一下」。
@@ -172,47 +172,109 @@ function classifyPendingQuery(raw) {
   return PENDING_Q_RE.test(String(raw ?? '').trim());
 }
 // === PUSH-PURE-END ===
-// Server酱下行（方案 v2.4 §3.5）：一人一 SendKey，存 secrets.json 的 SERVERCHAN_KEYS；
-// 密钥文件 mtime 变化时懒重载——填充新密钥后无需重启容器即可生效
-let chanKeysCache = null;
-let chanKeysMtime = 0;
-function loadChanKeys() {
+// 企业微信自建应用下行（2026-12-07 由 Server酱切换）：一人一 userid，存 secrets.json 的
+// WECOM_USERS；CorpID/AgentId/Secret 同存 secrets.json。密钥文件 mtime 变化时懒重载——
+// 填充新参数后无需重启容器即可生效。access_token 内存缓存，过期或被拒时刷新重试一次。
+let pushCfgCache = null;
+let pushCfgMtime = 0;
+let pushCfgCredSeen = '';
+function loadPushCfg() {
   try {
     const st = statSync('/app/secrets.json');
-    if (!chanKeysCache || st.mtimeMs !== chanKeysMtime) {
-      chanKeysMtime = st.mtimeMs;
-      chanKeysCache = JSON.parse(readFileSync('/app/secrets.json', 'utf8'))?.SERVERCHAN_KEYS ?? {};
+    if (!pushCfgCache || st.mtimeMs !== pushCfgMtime) {
+      pushCfgMtime = st.mtimeMs;
+      const j = JSON.parse(readFileSync('/app/secrets.json', 'utf8'));
+      pushCfgCache = {
+        users: j?.WECOM_USERS ?? {},
+        corpid: j?.WECOM_CORPID ?? '',
+        agentid: j?.WECOM_AGENTID ?? '',
+        secret: j?.WECOM_SECRET ?? '',
+      };
     }
-  } catch { if (!chanKeysCache) chanKeysCache = {}; }
-  return chanKeysCache;
+    const credId = `${pushCfgCache.corpid}|${pushCfgCache.secret}`;
+    if (pushCfgCredSeen && pushCfgCredSeen !== credId) { wecomToken = ''; wecomTokenExp = 0; }
+    pushCfgCredSeen = credId;
+  } catch { if (!pushCfgCache) pushCfgCache = { users: {}, corpid: '', agentid: '', secret: '' }; }
+  return pushCfgCache;
 }
+// 兼容旧名：返回「人名 -> userid」映射（发送对象解析逻辑不变）
+function loadChanKeys() { return loadPushCfg().users; }
 function selfChanKey() {
   const k = loadChanKeys();
   return k['我'] ?? Object.values(k)[0];
 }
-// 推送一条到指定人（name 为 null = 用户本人）；URL 含密钥，只进请求、永不进日志
-async function pushWx(name, title, desp) {
-  const key = name ? loadChanKeys()[name] : selfChanKey();
-  if (!key) {
-    void chainLog(`push skipped (no key) name=${name ?? 'self'}`);
-    return false;
-  }
+let wecomToken = '';
+let wecomTokenExp = 0;
+async function wecomAccessToken(force = false) {
+  if (!force && wecomToken && Date.now() < wecomTokenExp) return wecomToken;
+  const { corpid, secret } = loadPushCfg();
+  if (!corpid || !secret) return '';
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
   try {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 8000);
-    const r = await fetch(`https://sctapi.ftqq.com/${key}.send`, {
+    const r = await fetch(`https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=${encodeURIComponent(corpid)}&corpsecret=${encodeURIComponent(secret)}`, { signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (j?.errcode === 0 && j?.access_token) {
+      wecomToken = j.access_token;
+      wecomTokenExp = Date.now() + Math.max(60, (j.expires_in ?? 7200) - 300) * 1000;
+      return wecomToken;
+    }
+    void chainLog(`wecom gettoken fail errcode=${j?.errcode ?? '?'}`);
+    return '';
+  } finally { clearTimeout(timer); }
+}
+async function wecomSendOnce(userid, content) {
+  const token = await wecomAccessToken();
+  if (!token) return { ok: false, errcode: 'notoken' };
+  const { agentid } = loadPushCfg();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 8000);
+  try {
+    const r = await fetch(`https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token=${token}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, desp }),
+      body: JSON.stringify({ touser: userid, msgtype: 'text', agentid: Number(agentid), text: { content } }),
       signal: ctl.signal,
     });
-    clearTimeout(timer);
     const j = await r.json().catch(() => ({}));
-    const ok = j?.code === 0;
-    void chainLog(`push ${ok ? 'ok' : 'fail'} name=${name ?? 'self'} code=${j?.code ?? r.status}`);
-    return ok;
+    return { ok: j?.errcode === 0 && !j?.invaliduser, errcode: j?.errcode ?? r.status, invaliduser: j?.invaliduser || '' };
+  } finally { clearTimeout(timer); }
+}
+// 模板用短时间：MM-DD HH:MM（bjTimeStr 去年份）
+function bjTimeShort() { return bjTimeStr().slice(5); }
+// 推送一条到指定人（name 为 null = 用户本人）；凭据与 token 永不进日志
+async function pushWx(name, title, desp) {
+  const users = loadPushCfg().users;
+  const userid = name ? users[name] : selfChanKey();
+  if (!userid) {
+    void chainLog(`push skipped (no wecom user) name=${name ?? 'self'}`);
+    return false;
+  }
+  let content = title ? `${title}\n${desp ?? ''}` : String(desp ?? '');
+  // 按码点累计 UTF-8 字节截断（不切坏 emoji 代理对），超长加尾标；企微 text 上限 2048 字节
+  const enc = new TextEncoder();
+  if (enc.encode(content).length > 1960) {
+    let bytes = 0;
+    let out = '';
+    for (const ch of content) {
+      const n = enc.encode(ch).length;
+      if (bytes + n > 1960) break;
+      bytes += n;
+      out += ch;
+    }
+    content = out + '\n…（内容过长已截断）';
+  }
+  try {
+    let res = await wecomSendOnce(userid, content);
+    if (!res.ok && (res.errcode === 42001 || res.errcode === 40014)) {
+      wecomToken = '';
+      void chainLog('wecom token rejected, refreshing once');
+      res = await wecomSendOnce(userid, content);
+    }
+    void chainLog(`push ${res.ok ? 'ok' : 'fail'} name=${name ?? 'self'} via=wecom errcode=${res.errcode}${res.invaliduser ? ` invaliduser=${res.invaliduser}` : ''}`);
+    return res.ok;
   } catch (e) {
-    void chainLog(`push fail name=${name ?? 'self'} kind=${classifyError(e).kind}`);
+    void chainLog(`push fail name=${name ?? 'self'} via=wecom kind=${classifyError(e).kind}`);
     return false;
   }
 }
@@ -223,7 +285,10 @@ function bjTimeStr() {
 }
 let lastAnswerText = '';
 let lastAnswerAt = 0;
-let lastAllFailPushAt = 0;
+let lastChatFailPushAt = 0;
+let lastSearchFailPushAt = 0;
+let chatFailOutstanding = false;   // 对话链已发全挂告警、待补恢复通知
+let searchFailOutstanding = false; // 搜索链已发全挂告警、待补恢复通知
 // === RELAY 传声筒（方案 §3.3/§3.4/§4）：轮询 wx-relay、空闲播报、统一待决状态机 ===
 const RELAY_BASE = 'http://172.17.0.1:8092';
 const RELAY_SECRET = SECRETS.RELAY_SECRET ?? '';
@@ -800,6 +865,7 @@ async function chainLog(line) {
 // 包装 console.error 捕捉鉴权类报错，写一条显性 [CHAIN] 告警（1 小时防抖）
 let lastAuthAlertAt = 0;
 let lastAuthPushAt = 0;
+let authErrHits = [];
 const origConsoleError = console.error.bind(console);
 console.error = (...args) => {
   origConsoleError(...args);
@@ -811,10 +877,14 @@ console.error = (...args) => {
         lastAuthAlertAt = nowA;
         void chainLog('ALERT kind=mi-auth detail=疑似 passToken 失效或小米鉴权失败，请检查登录状态');
       }
-      // 推送单独节流：首报即时，之后至少间隔 24 小时（日志仍按 1 小时），省 Server酱 免费额度
-      if (lastAuthPushAt === 0 || nowA - lastAuthPushAt > 24 * 3600_000) {
+      // 推送确认：2 分钟滑窗内命中 ≥2 次才推（滤小米云端单次 401 抖动；真失效在引擎高频轮询下会连续命中）
+      authErrHits = authErrHits.filter((t) => nowA - t <= 120_000);
+      authErrHits.push(nowA);
+      // 复提醒间隔 12 小时：首报经滑窗确认后即时，之后早晚各提醒一次（失效不会自愈、须人工处理）
+      if (authErrHits.length >= 2 && (lastAuthPushAt === 0 || nowA - lastAuthPushAt > 12 * 3600_000)) {
         lastAuthPushAt = nowA;
-      void pushWx(null, '小爱音箱告警：登录疑似失效', `时间：${bjTimeStr()}\n摘要：${redactForPush(s)}\n处理：更新 passToken（运行 fill-passtoken 脚本）后重启 migpt 容器。`);
+        authErrHits = [];
+        void pushWx(null, '⚠️ 告警 · 登录疑似失效', `小米鉴权报错，音箱可能已掉线。\n\n▸ 处理：运行 fill-passtoken 脚本更新后重启 migpt 容器\n▸ 摘要：${redactForPush(s)}\n▸ 时间：${bjTimeShort()}`);
       }
     }
   } catch {}
@@ -1079,7 +1149,7 @@ function classifyMediaList(text, programmesList) {
   if (!MEDIA_LIST_MARKER_RE.test(t)) return null;
   if (/电视节目|电视剧|微波炉|冰箱|烤箱|洗衣机/.test(t)) return null;
   if (/是什么|介绍一下|讲讲|怎么样/.test(t)) return null;
-  if (/(讲了?什么|说了?什么|播了什么|用什么|需要什么|有什么好看|春晚|晚会)/.test(t)) return null;
+  if (/(讲了?什么|说了?什么|播了?什么(?!节目)|用什么|需要什么|有什么好看|春晚|晚会)/.test(t)) return null;
   const radio = /(电台|广播|频道)/.test(t);
   const podcast = /播客/.test(t);
   const generic = /(音频|节目)/.test(t);
@@ -1378,7 +1448,7 @@ export default {
           await speak(engine, '刚才没有可以发的内容，你先问我点什么吧。');
           void chainLog('send-to: no recent answer for ref text');
         } else {
-          const ok = await pushWx(isSelf ? null : resolved, '小爱音箱留言', body);
+          const ok = await pushWx(isSelf ? null : resolved, '💌 客厅留言', body);
           await speak(engine, ok ? `已经给${isSelf ? '你' : resolved}发过去了。` : '发送失败了，稍后再试。');
           void chainLog(`send-to ${ok ? 'ok' : 'fail'} to=${isSelf ? 'self' : resolved} len=${body.length}`);
         }
@@ -1395,9 +1465,9 @@ export default {
         void chainLog('send-wx: no recent answer');
       } else if (!selfChanKey()) {
         await speak(engine, '微信推送还没配好，稍后再试。');
-        void chainLog('send-wx: no serverchan key configured');
+        void chainLog('send-wx: no wecom user configured');
       } else {
-        const ok = await pushWx(null, '小爱音箱回答', lastAnswerText);
+        const ok = await pushWx(null, '✨ 小爱回答', `────────\n${lastAnswerText}`);
         await speak(engine, ok ? '已经发到你的微信了。' : '发送失败了，稍后再试。');
         void chainLog(`send-wx ${ok ? 'ok' : 'fail'} len=${lastAnswerText.length}`);
       }
@@ -1421,10 +1491,13 @@ export default {
       } else {
         clearPending();
         await engine.speaker.abortXiaoAI().catch(() => {});
-        const okPage = ctx.id ? await reportReplyToPage(ctx, msg.text) : false;
-        const ok = okPage || await pushWx(ctx.fromName, '小爱音箱回话', msg.text);
+        const [okPage, okWx] = await Promise.all([
+          ctx.id ? reportReplyToPage(ctx, msg.text) : Promise.resolve(false),
+          pushWx(ctx.fromName, '💬 客厅回话', msg.text),
+        ]);
+        const ok = okPage || okWx;
         await speak(engine, ok ? '已经回过去了。' : '发送失败了，稍后再试。');
-        void chainLog(`relay reply ${okPage ? 'page' : ok ? 'wx-fallback' : 'fail'} to=${ctx.fromName} len=${msg.text.length}`);
+        void chainLog(`relay reply page=${okPage} wx=${okWx} to=${ctx.fromName} len=${msg.text.length}`);
         return { handled: true };
       }
     }
@@ -1435,10 +1508,13 @@ export default {
       clearPending();
       await engine.speaker.abortXiaoAI().catch(() => {});
       const replyText = relayCmd[1].trim();
-      const okPage = lastRelayCtx.id ? await reportReplyToPage(lastRelayCtx, replyText) : false;
-      const ok = okPage || await pushWx(lastRelayCtx.fromName, '小爱音箱回话', replyText);
+      const [okPage, okWx] = await Promise.all([
+        lastRelayCtx.id ? reportReplyToPage(lastRelayCtx, replyText) : Promise.resolve(false),
+        pushWx(lastRelayCtx.fromName, '💬 客厅回话', replyText),
+      ]);
+      const ok = okPage || okWx;
       await speak(engine, ok ? '已经回过去了。' : '发送失败了，稍后再试。');
-      void chainLog(`relay reply-explicit ${ok ? 'ok' : 'fail'} to=${lastRelayCtx.fromName}`);
+      void chainLog(`relay reply-explicit page=${okPage} wx=${okWx} to=${lastRelayCtx.fromName}`);
       return { handled: true };
     }
     // 记忆本消歧/两步写入进行中：下一句先交给记忆本消费（须在追问收尾判定之前，
@@ -1571,9 +1647,10 @@ export default {
           text = await askWithSearch(msg.text, DS_OFFICIAL_KEY);
         } catch {
           void chainLog(`search ALL-FAILED q="${msg.text.slice(0, 40)}"`);
-          if (Date.now() - lastAllFailPushAt > 3600_000) {
-            lastAllFailPushAt = Date.now();
-            void pushWx(null, '小爱音箱告警：搜索链全挂', `时间：${bjTimeStr()}\n两条搜索线路均失败，问题：${msg.text.slice(0, 60)}`);
+          if (Date.now() - lastSearchFailPushAt > 3600_000) {
+            lastSearchFailPushAt = Date.now();
+            searchFailOutstanding = true;
+            void pushWx(null, '⚠️ 告警 · 搜索链全挂', `联网搜索两条线路均失败，当前查不了最新消息。\n\n▸ 问题：${msg.text.slice(0, 60)}\n▸ 时间：${bjTimeShort()}`);
           }
         }
       } finally {
@@ -1602,9 +1679,10 @@ export default {
         void chainLog(
           `ALL-FAILED kind=${c.kind} status=${c.status ?? '-'} detail=${c.detail} q="${msg.text.slice(0, 40)}"`,
         );
-        if (Date.now() - lastAllFailPushAt > 3600_000) {
-          lastAllFailPushAt = Date.now();
-          void pushWx(null, '小爱音箱告警：对话链全挂', `时间：${bjTimeStr()}\n分类：${c.kind}（${c.detail}）\n问题：${msg.text.slice(0, 60)}`);
+        if (Date.now() - lastChatFailPushAt > 3600_000) {
+          lastChatFailPushAt = Date.now();
+          chatFailOutstanding = true;
+          void pushWx(null, '⚠️ 告警 · 对话链全挂', `对话备用线路均失败，当前无法回答问题。\n\n▸ 原因：${c.kind}（${c.detail}）\n▸ 问题：${msg.text.slice(0, 60)}\n▸ 时间：${bjTimeShort()}`);
         }
         // 失败兜底分情况：有可用的原生回答就静默回放（无缝）；没有就播一句提示收尾
         if (xiaoAIAnswer && !isXiaoAIAnswerFailure(xiaoAIAnswer) && !isActionAnnouncement(xiaoAIAnswer)) {
@@ -1621,6 +1699,17 @@ export default {
     }
 
     if (text) {
+      if (useSearch && searchFailOutstanding) {
+        searchFailOutstanding = false;
+        lastSearchFailPushAt = 0;
+        void pushWx(null, '✅ 已恢复 · 搜索链路正常', `联网搜索已恢复可用。\n\n▸ 时间：${bjTimeShort()}`);
+        void chainLog('ALL-FAILED kind=search recovered, recovery push sent');
+      } else if (!useSearch && chatFailOutstanding) {
+        chatFailOutstanding = false;
+        lastChatFailPushAt = 0;
+        void pushWx(null, '✅ 已恢复 · 对话链路正常', `对话链路已恢复，可正常问答。\n\n▸ 时间：${bjTimeShort()}`);
+        void chainLog('ALL-FAILED kind=chat recovered, recovery push sent');
+      }
       console.log(`🔊 ${text}`);
       if (text.length >= 15) { lastAnswerText = text; lastAnswerAt = Date.now(); } // 短应答不覆盖上一条实质回答，防「发微信」发错内容
       if (comfortPromise) await comfortPromise;

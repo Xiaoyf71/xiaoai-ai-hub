@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
 <title>家里留言板 · 客厅小爱音箱</title>
 <style>
+  [hidden] { display: none !important; }
   :root {
     --bg: #F6F3ED;
     --bg-accent: radial-gradient(120% 55% at 50% 0%, rgba(22, 152, 89, 0.08) 0%, rgba(246, 243, 237, 0) 70%);
@@ -531,6 +532,46 @@
 
   .pending-collapse-inner {
     overflow: hidden;
+  }
+
+  .hist-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.26s var(--ease-spring);
+  }
+
+  .card-hist.older-open .hist-collapse {
+    grid-template-rows: 1fr;
+  }
+
+  .card-hist.older-open .pending-chevron {
+    transform: rotate(180deg);
+  }
+
+  .hist-older-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .older-list {
+    border-top: 1px solid var(--border);
+    margin-top: 10px;
+    padding-top: 4px;
+  }
+
+  .older-list .feed-item {
+    opacity: 0.72;
   }
 
   .pending-list-pad {
@@ -1716,7 +1757,7 @@
           </svg>
           <span>给客厅音箱传句话</span>
         </h2>
-        <span class="muted">回话会推微信并记在下方</span>
+        <span class="muted">回话会发微信，也在下方留存</span>
       </div>
 
       <div id="nightStrip" class="night-strip" hidden>
@@ -1792,7 +1833,7 @@
     </div>
 
     <!-- 最近播报与回话记录 -->
-    <div class="card">
+    <div class="card card-hist" id="histCard">
       <div class="card-head">
         <h2 class="card-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1803,9 +1844,20 @@
         <span id="hlistCount" class="count-pill">0 条</span>
       </div>
       <div id="hlist"></div>
+      <button id="histOlderToggle" class="hist-older-toggle" type="button" aria-expanded="false" hidden>
+        <span id="histOlderLabel">查看更早记录</span>
+        <svg class="pending-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div class="hist-collapse">
+        <div class="pending-collapse-inner">
+          <div id="hlistOlder" class="older-list"></div>
+        </div>
+      </div>
     </div>
 
-    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话同步推回微信。</div>
+    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话会发到微信，并在下方保留 24 小时（更早自动收起）。</div>
   </section>
 
   <!-- ========== Tab 2: 记忆本 ========== -->
@@ -1935,7 +1987,7 @@
 </div>
 
 <script>
-const PEOPLE = ["阿明"];
+const PEOPLE = [{"name": "小美", "code": "EXAMPLECODE1"}, {"name": "阿明", "code": "EXAMPLECODE2"}];
 const BASE = location.pathname.replace(/\/+$/, '');
 const $ = id => document.getElementById(id);
 
@@ -2250,6 +2302,8 @@ $('pendingToggle').onclick = () => {
   syncPendingCollapse();
 };
 
+let lastPendingSig = null;
+
 function renderPending(items) {
   const card = $('pendingCard');
   const badge = $('tabPendingBadge');
@@ -2261,6 +2315,9 @@ function renderPending(items) {
     pendingExpanded = false;
     syncPendingCollapse();
   }
+  const psig = JSON.stringify(items);
+  if (psig === lastPendingSig) return;
+  lastPendingSig = psig;
   const box = $('plist');
   box.innerHTML = '';
   if (!items.length) return;
@@ -2340,72 +2397,126 @@ function fmtClock(ts) {
   return (sameDay ? '' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
+let historyInitialized = false;
+const seenRepliedIds = new Set();
+let olderExpanded = false;
+let lastHistoryItems = [];
+let lastHistorySig = null;
+
+function buildHistoryRow(it, nowS) {
+  const row = document.createElement('div');
+  row.className = 'feed-item';
+
+  const top = document.createElement('div');
+  top.className = 'feed-top';
+
+  const who = document.createElement('span');
+  who.className = 'feed-sender';
+  who.innerHTML = '<span class="sender-dot"></span>';
+  const whoName = document.createElement('span');
+  whoName.textContent = it.fromName;
+  who.appendChild(whoName);
+
+  const st = document.createElement('span');
+  if (it.status === 'replied') {
+    st.className = 'tag-pill replied';
+    st.textContent = '已回复 ' + fmtClock(it.replyAt);
+  } else if (it.status === 'noreply') {
+    st.className = 'tag-pill noreply';
+    st.textContent = '已播 · 暂无回复';
+  } else if (it.status === 'expired') {
+    st.className = 'tag-pill expired';
+    st.textContent = '未播 · 已过期';
+  } else if (nowS - (it.spokenAt || nowS) > 90) {
+    st.className = 'tag-pill noreply';
+    st.textContent = '已播 · 暂无回复';
+  } else {
+    st.className = 'tag-pill waiting';
+    st.innerHTML = '<span class="pulse-dot blue"></span><span>等回复中</span>';
+  }
+
+  top.appendChild(who);
+  top.appendChild(st);
+
+  const body = document.createElement('div');
+  body.className = 'feed-body';
+  body.textContent = it.text;
+
+  row.appendChild(top);
+  row.appendChild(body);
+
+  if (it.status === 'replied' && it.replyText) {
+    const rp = document.createElement('div');
+    rp.className = 'reply-bubble';
+    const lbl = document.createElement('span');
+    lbl.className = 'reply-label';
+    lbl.textContent = '客厅回话';
+    const txt = document.createElement('span');
+    txt.textContent = it.replyText;
+    rp.appendChild(lbl);
+    rp.appendChild(txt);
+    row.appendChild(rp);
+  }
+  return row;
+}
+
 function renderHistory(items) {
-  $('hlistCount').textContent = items.length + ' 条';
+  lastHistoryItems = items;
+  const nowS = Date.now() / 1000;
+  // 在线新回话轻提示：首次加载只登记已见、绝不补弹旧账；停留期间的新回话只弹最新一条
+  const fresh = items.filter(it => it.status === 'replied' && it.replyText && !seenRepliedIds.has(it.id));
+  fresh.forEach(it => seenRepliedIds.add(it.id));
+  if (!historyInitialized) {
+    historyInitialized = true;
+  } else if (fresh.length) {
+    const latest = fresh.reduce((a, b) => ((b.replyAt || 0) > (a.replyAt || 0) ? b : a));
+    if (latest.replyAt && nowS - latest.replyAt <= 600) {
+      const t = String(latest.replyText);
+      showToast('客厅回话：' + t.slice(0, 26) + (t.length > 26 ? '…' : ''), 'success', 4000);
+    }
+  }
+  // 24 小时分层：按最新动态时间（replyAt > spokenAt > at）切分近期与更早
+  const recent = [], older = [];
+  items.forEach(it => {
+    const activeTs = it.replyAt || it.spokenAt || it.at || 0;
+    (nowS - activeTs <= 24 * 3600 ? recent : older).push(it);
+  });
+  $('histCard').classList.toggle('older-open', olderExpanded);
+  $('hlistCount').textContent = recent.length ? ('24 小时内 ' + recent.length + ' 条') : (older.length ? '24 小时内无新动态' : '0 条');
+  const tog = $('histOlderToggle');
+  tog.hidden = !older.length;
+  $('histOlderLabel').textContent = olderExpanded ? '收起更早记录' : ('查看更早记录（' + older.length + ' 条）');
+  tog.setAttribute('aria-expanded', String(olderExpanded));
+  // 内容摘要未变就不重建列表，避免轮询时卡片反复重播入场动画；
+  // 摘要含两个随时间变化的状态位（24h 归入更早、90 秒等回复切换），该变时照样重画
+  const sig = items.map(it => [
+    it.id, it.status, it.replyAt || 0,
+    (nowS - (it.replyAt || it.spokenAt || it.at || 0) <= 86400) ? 1 : 0,
+    (it.status === 'spoken' && nowS - (it.spokenAt || nowS) <= 90) ? 1 : 0,
+  ].join(':')).join('|');
+  if (sig === lastHistorySig) return;
+  lastHistorySig = sig;
   const box = $('hlist');
   box.innerHTML = '';
   if (!items.length) {
-    box.innerHTML = '<div class="compact-empty">' + ICONS.inbox + '<span>还没有播报记录，家里人的回话会显示在这里</span></div>';
-    return;
+    box.innerHTML = '<div class="compact-empty">' + ICONS.inbox + '<span>还没有播报记录，家里人的回话会发微信，也会留在这里</span></div>';
+  } else {
+    recent.forEach(it => box.appendChild(buildHistoryRow(it, nowS)));
   }
-  const nowS = Date.now() / 1000;
-  items.forEach(it => {
-    const row = document.createElement('div');
-    row.className = 'feed-item';
-
-    const top = document.createElement('div');
-    top.className = 'feed-top';
-
-    const who = document.createElement('span');
-    who.className = 'feed-sender';
-    who.innerHTML = '<span class="sender-dot"></span>';
-    const whoName = document.createElement('span');
-    whoName.textContent = it.fromName;
-    who.appendChild(whoName);
-
-    const st = document.createElement('span');
-    if (it.status === 'replied') {
-      st.className = 'tag-pill replied';
-      st.textContent = '已回复 ' + fmtClock(it.replyAt);
-    } else if (it.status === 'noreply') {
-      st.className = 'tag-pill noreply';
-      st.textContent = '已播 · 暂无回复';
-    } else if (it.status === 'expired') {
-      st.className = 'tag-pill expired';
-      st.textContent = '未播 · 已过期';
-    } else if (nowS - (it.spokenAt || nowS) > 90) {
-      st.className = 'tag-pill noreply';
-      st.textContent = '已播 · 暂无回复';
-    } else {
-      st.className = 'tag-pill waiting';
-      st.innerHTML = '<span class="pulse-dot blue"></span><span>等回复中</span>';
-    }
-
-    top.appendChild(who);
-    top.appendChild(st);
-
-    const body = document.createElement('div');
-    body.className = 'feed-body';
-    body.textContent = it.text;
-
-    row.appendChild(top);
-    row.appendChild(body);
-
-    if (it.status === 'replied' && it.replyText) {
-      const rp = document.createElement('div');
-      rp.className = 'reply-bubble';
-      const lbl = document.createElement('span');
-      lbl.className = 'reply-label';
-      lbl.textContent = '客厅回话';
-      const txt = document.createElement('span');
-      txt.textContent = it.replyText;
-      rp.appendChild(lbl);
-      rp.appendChild(txt);
-      row.appendChild(rp);
-    }
-    box.appendChild(row);
-  });
+  const obox = $('hlistOlder');
+  obox.innerHTML = '';
+  older.forEach(it => obox.appendChild(buildHistoryRow(it, nowS)));
 }
+
+$('histOlderToggle').onclick = () => {
+  // 只切折叠态与按钮文案，不重绘列表（避免近期卡片重播入场动画）
+  olderExpanded = !olderExpanded;
+  $('histCard').classList.toggle('older-open', olderExpanded);
+  const nowS = Date.now() / 1000;
+  const olderCount = lastHistoryItems.filter(it => nowS - (it.replyAt || it.spokenAt || it.at || 0) > 24 * 3600).length;
+  $('histOlderLabel').textContent = olderExpanded ? '收起更早记录' : ('查看更早记录（' + olderCount + ' 条）');
+  $('histOlderToggle').setAttribute('aria-expanded', String(olderExpanded));
+};
 
 let fastUntil = 0;
 function startFastPoll() { fastUntil = Date.now() + 75000; }

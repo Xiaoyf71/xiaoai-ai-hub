@@ -5,7 +5,7 @@ from datetime import datetime
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, '/opt/wx-relay')
-from relay import is_night, sweep, pick_deliverable, decide_watchdog, find_person_by_token, find_person_by_code, deliver_at_in_night, public_pending, public_history, history_append, media_view, _fmt_pubdate, pick_current_epg, _fmt_slot
+from relay import is_night, sweep, overdue_notices, pick_deliverable, decide_watchdog, find_person_by_token, find_person_by_code, deliver_at_in_night, public_pending, public_history, history_append, media_view, _fmt_pubdate, pick_current_epg, _fmt_slot
 
 TZ = ZoneInfo('Asia/Shanghai')
 fails = []
@@ -61,6 +61,8 @@ check('hist cap 30', len(history_append(big, hb)), 30)
 ph = public_history(big)
 check('hist public cap 10', len(ph), 10)
 check('hist public newest first', ph[0]['id'], 'h34')
+hb2 = dict(hb, id='h2', at=NOW - 5000, spokenAt=NOW - 4900, replyAt=NOW - 50)
+check('hist sort replyAt wins', public_history([hb, hb2])[0]['id'], 'h2')
 
 # scheduled delivery: adjust_deliver_at + pick/sweep 对 deliverAt 的处理
 def ts(day, h, m):
@@ -84,6 +86,28 @@ kept3, arch3, _n3 = sweep([sentry(3 * 3600, NOW - 3 * 3600)], NOW)
 check('sweep overdue scheduled archived', [e['id'] for e in arch3], ['queued-10800'])
 kept4, arch4, _n4 = sweep([sentry(3 * 3600, NOW - 1800)], NOW)
 check('sweep due scheduled within 2h kept', [e['id'] for e in kept4], ['queued-10800'])
+
+# overdue_notices: 预约到点 30 分钟未播只提醒一次
+n_od, ch_od = overdue_notices([sentry(3600, NOW - 600)], NOW)
+check('overdue 10min none', (len(n_od), ch_od), (0, False))
+od_e = sentry(3600, NOW - 1801)
+n_od, ch_od = overdue_notices([od_e], NOW)
+check('overdue 30min fires', (len(n_od), ch_od, n_od[0]['to'], n_od[0]['title']), (1, True, 'me', '⏰ 留言播报延迟'))
+check('overdue desp excerpt', n_od[0]['desp'][:3], '「x」')
+n_od, ch_od = overdue_notices([od_e], NOW + 900)
+check('overdue only once', (len(n_od), ch_od), (0, False))
+n_od, _ch = overdue_notices([entry('queued', 3600)], NOW)
+check('overdue queued no deliverAt fires (v10)', len(n_od), 1)
+# v10: 日间 queued 立即播报件同样 15 分钟提醒；held 不提醒；夜间原因切换
+n_q, ch_q = overdue_notices([entry('queued', 1000)], NOW)
+check('overdue queued 15min fires', (len(n_q), ch_q, n_q[0]['title']), (1, True, '⏰ 留言播报延迟'))
+n_q2, _cq = overdue_notices([entry('queued', 600)], NOW)
+check('overdue queued 10min none', len(n_q2), 0)
+n_h, _ch2 = overdue_notices([entry('held', 1000)], NOW)
+check('overdue held skipped', len(n_h), 0)
+NIGHT_TS = dt(6, 22, 0).timestamp()
+n_ne, _cn = overdue_notices([sentry(3600, NIGHT_TS - 1000)], NIGHT_TS)
+check('overdue night reason', ('夜间免打扰' in n_ne[0]['desp']) if n_ne else False, True)
 
 # public_pending: 按 at 升序、只带展示字段
 pp = public_pending([sentry(600, NOW + 3600), entry('held', 60)])
@@ -114,14 +138,14 @@ act, s2 = wd(s2, NOW + 3700)                                    # 稳定 640 秒
 check('wd recover long outage', act, 'recover')
 s2['lastPollAt'] = NOW + 3790
 check('wd recover only once', wd(s2, NOW + 3800)[0], None)
-# 短故障 -> 静默结案，无恢复推送
+# 短故障 -> 结案时因发过告警，配对发恢复推送（2026-12-07 恢复）
 act, s3 = wd({'lastPollAt': NOW - 200}, NOW)
 s3['lastPollAt'] = NOW + 300                                    # 故障 500 秒
 act, s3 = wd(s3, NOW + 360)
 check('wd short resume', act, None)
 s3['lastPollAt'] = NOW + 990
 act, s3 = wd(s3, NOW + 1000)
-check('wd short outage no recover', act, None)
+check('wd short outage recover', act, 'recover')
 check('wd short outage closed', s3.get('wdIncidentHandled'), False)
 # 最小间隔：上次告警 30 分钟后的新故障被静默
 _, s4 = wd({'lastPollAt': NOW - 200}, NOW)                      # 故障 A 在 NOW 告警
@@ -147,8 +171,31 @@ _, s5 = wd(s5, t + 1000)                                       # 稳定结案
 t += 10000                                                      # >2 小时后，仍在同一天
 s5['lastPollAt'] = t
 act, s5 = wd(s5, t + 200)
-check('wd daily cap', act, None)
-check('wd daily count', s5.get('wdAlertsDay'), 1)
+check('wd daily cap 3 allows 2nd', act, 'alert')
+# 第 3 条仍可发、第 4 条被每日上限（3 条）拦下
+for i, want in ((3, 'alert'), (4, None)):
+    s5['lastPollAt'] = t + 300
+    _, s5 = wd(s5, t + 360)
+    s5['lastPollAt'] = t + 990
+    _, s5 = wd(s5, t + 1000)                                    # 稳定结案（恢复与告警配对，不占告警额度）
+    t += 10000
+    s5['lastPollAt'] = t
+    act, s5 = wd(s5, t + 200)
+    check(f'wd daily cap {i}', act, want)
+check('wd daily count', s5.get('wdAlertsDay'), 3)
+# v10: 恢复稳定期 5 分钟——299 秒未结案、满 300 秒结案发恢复
+act, s6 = wd({'lastPollAt': NOW - 200}, NOW)
+check('wd stable5 alert', act, 'alert')
+s6['lastPollAt'] = NOW + 60
+act, s6 = wd(s6, NOW + 120)
+check('wd stable5 tick', act, None)
+s6['lastPollAt'] = NOW + 400
+act, s6 = wd(s6, NOW + 419)
+check('wd stable5 not yet', act, None)
+check('wd stable5 still open', s6.get('wdIncidentHandled'), True)
+s6['lastPollAt'] = NOW + 460
+act, s6 = wd(s6, NOW + 480)
+check('wd stable5 recover', act, 'recover')
 
 # find_person_by_token: 专属链接按 token 锁定发信人
 PL = [{'name': '甲', 'tokenKey': '甲', 'token': 'tok-a'}, {'name': '乙', 'tokenKey': '乙'}]

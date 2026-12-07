@@ -2,7 +2,7 @@
 """wx-relay: 小爱音箱传声筒中继（方案 v2.4 §3.2/§3.3/§5）
 - 手机网页上行（/m/<口令>，传声筒 + 记忆本两个 Tab），队列租约下发（/q/<口令>），容器失联看门狗。
 - 下行推送除看门狗外一律由主进程 pushWx 完成：本服务只在 pending 响应里附带 notices。
-- 看门狗用用户本人的 Server酱 SendKey（读 /opt/migpt/secrets.json），只发失联/恢复两类。
+- 看门狗走企业微信（读 /opt/migpt/secrets.json 的 WECOM_*），只发失联/恢复两类。
 - 记忆本与主进程双写同一 notes.json：本服务每次请求现读、原子替换写回（mtime 解耦）。
 """
 import asyncio
@@ -13,6 +13,7 @@ import os
 import re
 import time
 import urllib.request
+import urllib.parse
 import email.utils
 from collections import deque
 from datetime import datetime, timedelta
@@ -32,14 +33,14 @@ STATE_PATH = os.path.join(BASE, 'state.json')
 NOTES_PATH = '/opt/migpt/data/notes.json'
 MIGPT_SECRETS = '/opt/migpt/secrets.json'
 LEASE_S = 60
-# 看门狗节流（2026-12-05 定版）：省 Server酱 免费额度（每人每天 5 条），防抖动刷屏
+# 看门狗节流：2026-12-05 为省 Server酱 额度定版；2026-12-07 企微无额度限制，恢复 v2.5 口径（每天 ≤3 条、恢复与告警配对），防抖动部分保留
 WD_STALE_S = 180              # 心跳断超过 3 分钟判失联
 WD_MIN_ALERT_INTERVAL = 7200  # 两次失联告警至少间隔 2 小时
-WD_MAX_ALERTS_PER_DAY = 1     # 失联告警每天最多 1 条（用户 2026-12-05 拍板，省额度）
-WD_STABLE_S = 600             # 心跳连续稳定 10 分钟才算真恢复（防抖动反复报）
-WD_RECOVERY_MIN_OUTAGE = 1800 # 故障持续超过 30 分钟才发恢复推送，且每天最多 1 条
+WD_MAX_ALERTS_PER_DAY = 3     # 失联告警每天最多 3 条（2026-12-07 由 1 条恢复，企微无额度限制）
+WD_STABLE_S = 300             # 心跳连续稳定 5 分钟才算真恢复（防抖动反复报；v10 由 10 分钟缩短）
 DAY_EXPIRE_S = 2 * 3600
 HELD_EXPIRE_S = 24 * 3600
+OVERDUE_NOTICE_S = 900        # 留言待播超过 15 分钟未播出，提醒发信人一次（v10 由 30 分钟收紧，并覆盖日间立即播报件）
 NIGHT_START = 21 * 60 + 30  # 21:30
 NIGHT_END = 7 * 60          # 07:00
 
@@ -63,11 +64,15 @@ def history_append(hist, item, cap=30):
 
 def public_history(hist):
     def key(h):
-        return h.get('spokenAt') or h.get('at') or 0
+        return max(h.get('replyAt') or 0, h.get('spokenAt') or 0, h.get('at') or 0)
     return [{'id': h['id'], 'fromName': h['fromName'], 'text': h['text'],
              'at': h['at'], 'spokenAt': h.get('spokenAt'), 'status': h['status'],
              'replyText': h.get('replyText'), 'replyAt': h.get('replyAt')}
             for h in sorted(hist, key=key, reverse=True)[:10]]
+
+def _excerpt(text):
+    t = (text or '').strip()
+    return t[:20] + ('…' if len(t) > 20 else '')
 
 def sweep(entries, now_ts):
     """过期归档：queued 超 2h（不分昼夜）、夜间 held 超 24h。返回 (kept, archived, notices)。"""
@@ -79,23 +84,53 @@ def sweep(entries, now_ts):
                 kept.append(e)
             elif now_ts - dat > DAY_EXPIRE_S:
                 archived.append(e)
-                notices.append({'to': e['fromName'], 'title': '留言未送达',
-                                'desp': f"你预约 {fmt_time(dat)} 播报的留言超过 2 小时未能播报，已过期。"})
+                notices.append({'to': e['fromName'], 'title': '📭 留言未送达（已过期）',
+                                'desp': f"「{_excerpt(e['text'])}」\n\n预约 {fmt_time(dat)} 的留言超过 2 小时未能播报，已归档至留言板历史。"})
             else:
                 kept.append(e)
             continue
         age = now_ts - e['at']
         if e['state'] == 'held' and age > HELD_EXPIRE_S:
             archived.append(e)
-            notices.append({'to': e['fromName'], 'title': '留言已过期',
-                            'desp': f"你 {fmt_time(e['at'])} 的留言因超过 24 小时未播报，已过期。"})
+            notices.append({'to': e['fromName'], 'title': '📭 留言已过期',
+                            'desp': f"「{_excerpt(e['text'])}」\n\n你 {fmt_time(e['at'])} 的留言超过 24 小时未播报，已归档至留言板历史。"})
         elif e['state'] == 'queued' and age > DAY_EXPIRE_S:
             archived.append(e)
-            notices.append({'to': e['fromName'], 'title': '留言未送达',
-                            'desp': f"你 {fmt_time(e['at'])} 的留言超过 2 小时未能播报，已过期。"})
+            notices.append({'to': e['fromName'], 'title': '📭 留言未送达（已过期）',
+                            'desp': f"「{_excerpt(e['text'])}」\n\n你 {fmt_time(e['at'])} 的留言超过 2 小时未能播报，已归档至留言板历史。"})
         else:
             kept.append(e)
     return kept, archived, notices
+
+def _overdue_reason(now_ts):
+    """逾时原因按时段区分：夜间是免打扰硬锁，白天多为音箱忙或重启后尚未唤醒。"""
+    if is_night(datetime.fromtimestamp(now_ts, TZ)):
+        return '已进入夜间免打扰时段，暂时无法播报'
+    return '可能客厅音箱正忙，或重启后尚未有人唤醒'
+
+def overdue_notices(entries, now_ts):
+    """留言播报延迟提醒（2026-12-07 定版；v10 收紧至 15 分钟并扩展日间立即播报件）：
+    预约留言（deliverAt）到点后、日间立即播报留言（queued）发出后，超过
+    OVERDUE_NOTICE_S 仍未播出，给发信人提醒一次（overdueNotified 打标落盘）。
+    夜间 held 件不提醒（无固定目标时间，靠 24 小时过期通知兜底）。返回 (notices, changed)。"""
+    notices = []
+    changed = False
+    for e in entries:
+        if e.get('overdueNotified'):
+            continue
+        dat = e.get('deliverAt')
+        if dat:
+            if now_ts - dat >= OVERDUE_NOTICE_S:
+                e['overdueNotified'] = True
+                changed = True
+                notices.append({'to': e['fromName'], 'title': '⏰ 留言播报延迟',
+                                'desp': f"「{_excerpt(e['text'])}」\n\n预约 {fmt_time(dat)} 的留言已超过 15 分钟仍未播出，{_overdue_reason(now_ts)}。\n\n系统会继续尝试，到点超过 2 小时将自动过期。"})
+        elif e.get('state') == 'queued' and now_ts - e['at'] >= OVERDUE_NOTICE_S:
+            e['overdueNotified'] = True
+            changed = True
+            notices.append({'to': e['fromName'], 'title': '⏰ 留言播报延迟',
+                            'desp': f"「{_excerpt(e['text'])}」\n\n你 {fmt_time(e['at'])} 的留言已超过 15 分钟仍未播出，{_overdue_reason(now_ts)}。\n\n系统会继续尝试，超过 2 小时将自动过期。"})
+    return notices, changed
 
 def pick_deliverable(entries, now_ts, night, last_turn_ts=0):
     """最旧的一条可下发留言（夜间硬锁一律不下发；租约未到期的跳过）。
@@ -127,8 +162,8 @@ def prune_rate_dicts(now_ts):
 def decide_watchdog(state, now_ts):
     """看门狗状态机（纯函数）：返回 (action, new_state)，action ∈ 'alert'/'recover'/None。
     仅在见过首次心跳后布防。心跳断 >3 分钟进入故障：受「距上次告警 ≥2 小时」与
-    「每天 ≤3 条」约束才发告警，超限的故障静默登记；心跳恢复后须连续稳定 10 分钟
-    才结案，结案时仅当本次故障持续 >30 分钟且当天未发过恢复推送，才发一条恢复通知。"""
+    「每天 ≤3 条」约束才发告警，超限的故障静默登记；心跳恢复后须连续稳定 5 分钟
+    才结案；结案时只要本次故障发过告警，就发一条恢复通知（与告警配对，不设每日上限）。"""
     last = state.get('lastPollAt')
     if not last:
         return None, state
@@ -159,13 +194,11 @@ def decide_watchdog(state, now_ts):
             return None, ns
         if now_ts - ns['wdHealthySince'] >= WD_STABLE_S:
             alerted = ns.get('wdIncidentAlerted')
-            outage = ns['wdHealthySince'] - (ns.get('wdOutageStart') or ns['wdHealthySince'])
             ns['wdIncidentHandled'] = False
             ns['wdIncidentAlerted'] = False
             ns['wdHealthySince'] = None
             ns['wdOutageStart'] = None
-            if alerted and outage >= WD_RECOVERY_MIN_OUTAGE and ns.get('wdRecoveryDay') != day:
-                ns['wdRecoveryDay'] = day
+            if alerted:
                 return 'recover', ns
         return None, ns
     return None, ns
@@ -287,25 +320,67 @@ def code_miss_hit(ip):
 def log(msg):
     print(f"[{datetime.now(TZ).strftime('%H:%M:%S')}] {msg}", flush=True)
 
-def self_sendkey():
-    try:
-        d = json.load(open(MIGPT_SECRETS, encoding='utf8'))
-        keys = d.get('SERVERCHAN_KEYS') or {}
-        return keys.get('我') or next(iter(keys.values()), None)
-    except Exception:
-        return None
+_wecom_token_cache = {'token': '', 'exp': 0, 'fp': ''}
 
-def serverchan_push(title, desp):
-    key = self_sendkey()
-    if not key:
-        log('watchdog push skipped: no sendkey')
-        return
-    body = json.dumps({'title': title, 'desp': desp}).encode()
-    req = urllib.request.Request(f'https://sctapi.ftqq.com/{key}.send',
-                                 data=body, headers={'Content-Type': 'application/json'})
+def _wecom_cfg():
     try:
-        r = json.load(urllib.request.urlopen(req, timeout=10))
-        log(f"watchdog push code={r.get('code')} title={title}")
+        with open(MIGPT_SECRETS, encoding='utf8') as f:
+            d = json.load(f)
+        users = d.get('WECOM_USERS') or {}
+        return {
+            'corpid': d.get('WECOM_CORPID'), 'secret': d.get('WECOM_SECRET'),
+            'agentid': d.get('WECOM_AGENTID'),
+            'self_userid': users.get('我') or next(iter(users.values()), None),
+        }
+    except Exception:
+        return {}
+
+def _wecom_token(cfg):
+    now = time.time()
+    fp = (cfg.get('corpid') or '') + '|' + (cfg.get('secret') or '')
+    if _wecom_token_cache.get('fp') != fp:
+        _wecom_token_cache.update({'token': '', 'exp': 0, 'fp': fp})
+    if _wecom_token_cache['token'] and now < _wecom_token_cache['exp']:
+        return _wecom_token_cache['token']
+    url = ('https://qyapi.weixin.qq.com/cgi-bin/gettoken?corpid=' +
+           urllib.parse.quote(cfg['corpid']) + '&corpsecret=' + urllib.parse.quote(cfg['secret']))
+    r = json.load(urllib.request.urlopen(url, timeout=10))
+    if r.get('errcode') == 0 and r.get('access_token'):
+        _wecom_token_cache['token'] = r['access_token']
+        _wecom_token_cache['exp'] = now + max(60, int(r.get('expires_in', 7200)) - 300)
+        return r['access_token']
+    return ''
+
+def _wecom_send_once(cfg, token, content):
+    body = json.dumps({'touser': cfg['self_userid'], 'msgtype': 'text',
+                       'agentid': int(cfg['agentid']),
+                       'text': {'content': content}}).encode()
+    req = urllib.request.Request(
+        f'https://qyapi.weixin.qq.com/cgi-bin/message/send?access_token={token}',
+        data=body, headers={'Content-Type': 'application/json'})
+    return json.load(urllib.request.urlopen(req, timeout=10))
+
+def watchdog_push(title, desp):
+    # 主容器失联/恢复告警：2026-12-07 起改走企业微信（原 Server酱已停用）
+    cfg = _wecom_cfg()
+    if not (cfg.get('corpid') and cfg.get('secret') and cfg.get('agentid') and cfg.get('self_userid')):
+        log('watchdog push skipped: no wecom cfg')
+        return
+    try:
+        content = f"{title}\n{desp}" if title else desp
+        token = _wecom_token(cfg)
+        if not token:
+            log('watchdog push failed: gettoken')
+            return
+        r = _wecom_send_once(cfg, token, content)
+        if r.get('errcode') in (42001, 40014):
+            _wecom_token_cache['token'] = ''
+            _wecom_token_cache['exp'] = 0
+            token = _wecom_token(cfg)
+            if token:
+                r = _wecom_send_once(cfg, token, content)
+        ok = r.get('errcode') == 0 and not r.get('invaliduser')
+        log(f"watchdog push errcode={r.get('errcode')} invaliduser={r.get('invaliduser') or '-'} ok={ok} title={title}")
     except Exception as e:
         log(f'watchdog push failed: {e}')
 
@@ -898,6 +973,46 @@ PAGE = r"""<!DOCTYPE html>
 
   .pending-collapse-inner {
     overflow: hidden;
+  }
+
+  .hist-collapse {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.26s var(--ease-spring);
+  }
+
+  .card-hist.older-open .hist-collapse {
+    grid-template-rows: 1fr;
+  }
+
+  .card-hist.older-open .pending-chevron {
+    transform: rotate(180deg);
+  }
+
+  .hist-older-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    margin-top: 10px;
+    padding: 10px 12px;
+    background: var(--surface-soft);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    color: var(--text-muted);
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  .older-list {
+    border-top: 1px solid var(--border);
+    margin-top: 10px;
+    padding-top: 4px;
+  }
+
+  .older-list .feed-item {
+    opacity: 0.72;
   }
 
   .pending-list-pad {
@@ -2083,7 +2198,7 @@ PAGE = r"""<!DOCTYPE html>
           </svg>
           <span>给客厅音箱传句话</span>
         </h2>
-        <span class="muted">回话实时显示在下方记录</span>
+        <span class="muted">回话会发微信，也在下方留存</span>
       </div>
 
       <div id="nightStrip" class="night-strip" hidden>
@@ -2159,7 +2274,7 @@ PAGE = r"""<!DOCTYPE html>
     </div>
 
     <!-- 最近播报与回话记录 -->
-    <div class="card">
+    <div class="card card-hist" id="histCard">
       <div class="card-head">
         <h2 class="card-title">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -2170,9 +2285,20 @@ PAGE = r"""<!DOCTYPE html>
         <span id="hlistCount" class="count-pill">0 条</span>
       </div>
       <div id="hlist"></div>
+      <button id="histOlderToggle" class="hist-older-toggle" type="button" aria-expanded="false" hidden>
+        <span id="histOlderLabel">查看更早记录</span>
+        <svg class="pending-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9"></polyline>
+        </svg>
+      </button>
+      <div class="hist-collapse">
+        <div class="pending-collapse-inner">
+          <div id="hlistOlder" class="older-list"></div>
+        </div>
+      </div>
     </div>
 
-    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话实时显示在下方记录。</div>
+    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话会发到微信，并在下方保留 24 小时（更早自动收起）。</div>
   </section>
 
   <!-- ========== Tab 2: 记忆本 ========== -->
@@ -2617,6 +2743,8 @@ $('pendingToggle').onclick = () => {
   syncPendingCollapse();
 };
 
+let lastPendingSig = null;
+
 function renderPending(items) {
   const card = $('pendingCard');
   const badge = $('tabPendingBadge');
@@ -2628,6 +2756,9 @@ function renderPending(items) {
     pendingExpanded = false;
     syncPendingCollapse();
   }
+  const psig = JSON.stringify(items);
+  if (psig === lastPendingSig) return;
+  lastPendingSig = psig;
   const box = $('plist');
   box.innerHTML = '';
   if (!items.length) return;
@@ -2707,72 +2838,126 @@ function fmtClock(ts) {
   return (sameDay ? '' : (d.getMonth() + 1) + '月' + d.getDate() + '日 ') + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 }
 
+let historyInitialized = false;
+const seenRepliedIds = new Set();
+let olderExpanded = false;
+let lastHistoryItems = [];
+let lastHistorySig = null;
+
+function buildHistoryRow(it, nowS) {
+  const row = document.createElement('div');
+  row.className = 'feed-item';
+
+  const top = document.createElement('div');
+  top.className = 'feed-top';
+
+  const who = document.createElement('span');
+  who.className = 'feed-sender';
+  who.innerHTML = '<span class="sender-dot"></span>';
+  const whoName = document.createElement('span');
+  whoName.textContent = it.fromName;
+  who.appendChild(whoName);
+
+  const st = document.createElement('span');
+  if (it.status === 'replied') {
+    st.className = 'tag-pill replied';
+    st.textContent = '已回复 ' + fmtClock(it.replyAt);
+  } else if (it.status === 'noreply') {
+    st.className = 'tag-pill noreply';
+    st.textContent = '已播 · 暂无回复';
+  } else if (it.status === 'expired') {
+    st.className = 'tag-pill expired';
+    st.textContent = '未播 · 已过期';
+  } else if (nowS - (it.spokenAt || nowS) > 90) {
+    st.className = 'tag-pill noreply';
+    st.textContent = '已播 · 暂无回复';
+  } else {
+    st.className = 'tag-pill waiting';
+    st.innerHTML = '<span class="pulse-dot blue"></span><span>等回复中</span>';
+  }
+
+  top.appendChild(who);
+  top.appendChild(st);
+
+  const body = document.createElement('div');
+  body.className = 'feed-body';
+  body.textContent = it.text;
+
+  row.appendChild(top);
+  row.appendChild(body);
+
+  if (it.status === 'replied' && it.replyText) {
+    const rp = document.createElement('div');
+    rp.className = 'reply-bubble';
+    const lbl = document.createElement('span');
+    lbl.className = 'reply-label';
+    lbl.textContent = '客厅回话';
+    const txt = document.createElement('span');
+    txt.textContent = it.replyText;
+    rp.appendChild(lbl);
+    rp.appendChild(txt);
+    row.appendChild(rp);
+  }
+  return row;
+}
+
 function renderHistory(items) {
-  $('hlistCount').textContent = items.length + ' 条';
+  lastHistoryItems = items;
+  const nowS = Date.now() / 1000;
+  // 在线新回话轻提示：首次加载只登记已见、绝不补弹旧账；停留期间的新回话只弹最新一条
+  const fresh = items.filter(it => it.status === 'replied' && it.replyText && !seenRepliedIds.has(it.id));
+  fresh.forEach(it => seenRepliedIds.add(it.id));
+  if (!historyInitialized) {
+    historyInitialized = true;
+  } else if (fresh.length) {
+    const latest = fresh.reduce((a, b) => ((b.replyAt || 0) > (a.replyAt || 0) ? b : a));
+    if (latest.replyAt && nowS - latest.replyAt <= 600) {
+      const t = String(latest.replyText);
+      showToast('客厅回话：' + t.slice(0, 26) + (t.length > 26 ? '…' : ''), 'success', 4000);
+    }
+  }
+  // 24 小时分层：按最新动态时间（replyAt > spokenAt > at）切分近期与更早
+  const recent = [], older = [];
+  items.forEach(it => {
+    const activeTs = it.replyAt || it.spokenAt || it.at || 0;
+    (nowS - activeTs <= 24 * 3600 ? recent : older).push(it);
+  });
+  $('histCard').classList.toggle('older-open', olderExpanded);
+  $('hlistCount').textContent = recent.length ? ('24 小时内 ' + recent.length + ' 条') : (older.length ? '24 小时内无新动态' : '0 条');
+  const tog = $('histOlderToggle');
+  tog.hidden = !older.length;
+  $('histOlderLabel').textContent = olderExpanded ? '收起更早记录' : ('查看更早记录（' + older.length + ' 条）');
+  tog.setAttribute('aria-expanded', String(olderExpanded));
+  // 内容摘要未变就不重建列表，避免轮询时卡片反复重播入场动画；
+  // 摘要含两个随时间变化的状态位（24h 归入更早、90 秒等回复切换），该变时照样重画
+  const sig = items.map(it => [
+    it.id, it.status, it.replyAt || 0,
+    (nowS - (it.replyAt || it.spokenAt || it.at || 0) <= 86400) ? 1 : 0,
+    (it.status === 'spoken' && nowS - (it.spokenAt || nowS) <= 90) ? 1 : 0,
+  ].join(':')).join('|');
+  if (sig === lastHistorySig) return;
+  lastHistorySig = sig;
   const box = $('hlist');
   box.innerHTML = '';
   if (!items.length) {
-    box.innerHTML = '<div class="compact-empty">' + ICONS.inbox + '<span>还没有播报记录，家里人的回话会显示在这里</span></div>';
-    return;
+    box.innerHTML = '<div class="compact-empty">' + ICONS.inbox + '<span>还没有播报记录，家里人的回话会发微信，也会留在这里</span></div>';
+  } else {
+    recent.forEach(it => box.appendChild(buildHistoryRow(it, nowS)));
   }
-  const nowS = Date.now() / 1000;
-  items.forEach(it => {
-    const row = document.createElement('div');
-    row.className = 'feed-item';
-
-    const top = document.createElement('div');
-    top.className = 'feed-top';
-
-    const who = document.createElement('span');
-    who.className = 'feed-sender';
-    who.innerHTML = '<span class="sender-dot"></span>';
-    const whoName = document.createElement('span');
-    whoName.textContent = it.fromName;
-    who.appendChild(whoName);
-
-    const st = document.createElement('span');
-    if (it.status === 'replied') {
-      st.className = 'tag-pill replied';
-      st.textContent = '已回复 ' + fmtClock(it.replyAt);
-    } else if (it.status === 'noreply') {
-      st.className = 'tag-pill noreply';
-      st.textContent = '已播 · 暂无回复';
-    } else if (it.status === 'expired') {
-      st.className = 'tag-pill expired';
-      st.textContent = '未播 · 已过期';
-    } else if (nowS - (it.spokenAt || nowS) > 90) {
-      st.className = 'tag-pill noreply';
-      st.textContent = '已播 · 暂无回复';
-    } else {
-      st.className = 'tag-pill waiting';
-      st.innerHTML = '<span class="pulse-dot blue"></span><span>等回复中</span>';
-    }
-
-    top.appendChild(who);
-    top.appendChild(st);
-
-    const body = document.createElement('div');
-    body.className = 'feed-body';
-    body.textContent = it.text;
-
-    row.appendChild(top);
-    row.appendChild(body);
-
-    if (it.status === 'replied' && it.replyText) {
-      const rp = document.createElement('div');
-      rp.className = 'reply-bubble';
-      const lbl = document.createElement('span');
-      lbl.className = 'reply-label';
-      lbl.textContent = '客厅回话';
-      const txt = document.createElement('span');
-      txt.textContent = it.replyText;
-      rp.appendChild(lbl);
-      rp.appendChild(txt);
-      row.appendChild(rp);
-    }
-    box.appendChild(row);
-  });
+  const obox = $('hlistOlder');
+  obox.innerHTML = '';
+  older.forEach(it => obox.appendChild(buildHistoryRow(it, nowS)));
 }
+
+$('histOlderToggle').onclick = () => {
+  // 只切折叠态与按钮文案，不重绘列表（避免近期卡片重播入场动画）
+  olderExpanded = !olderExpanded;
+  $('histCard').classList.toggle('older-open', olderExpanded);
+  const nowS = Date.now() / 1000;
+  const olderCount = lastHistoryItems.filter(it => nowS - (it.replyAt || it.spokenAt || it.at || 0) > 24 * 3600).length;
+  $('histOlderLabel').textContent = olderExpanded ? '收起更早记录' : ('查看更早记录（' + olderCount + ' 条）');
+  $('histOlderToggle').setAttribute('aria-expanded', String(olderExpanded));
+};
 
 let fastUntil = 0;
 function startFastPoll() { fastUntil = Date.now() + 75000; }
@@ -3589,8 +3774,8 @@ async def h_pending(req):
         _last_state_save = now
         save_state(state)
     night = is_night(datetime.now(TZ))
-    entries, archived, _sweep_notices = sweep(entries, now)
-    notices = []
+    entries, archived, sweep_notices = sweep(entries, now)
+    notices = list(sweep_notices)
     if archived:
         with open(ARCHIVE_PATH, 'a', encoding='utf8') as f:
             for a in archived:
@@ -3603,6 +3788,11 @@ async def h_pending(req):
                                                   'spokenAt': None, 'status': 'expired',
                                                   'replyText': None, 'replyAt': None})
         save_jsonl(HISTORY_PATH, history)
+    od_notices, od_changed = overdue_notices(entries, now)
+    if od_notices:
+        notices.extend(od_notices)
+    if od_changed:
+        save_jsonl(QUEUE_PATH, entries)
     item = None
     if req.query.get('ready') == '1':
         try:
@@ -3684,6 +3874,7 @@ ROOT_PAGE = ('<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">'
              '<title>家里留言板</title></head><body>'
              '<p>家里留言板服务运行中。</p></body></html>')
 
+
 async def h_root(req):
     return web.Response(text=ROOT_PAGE, content_type='text/html')
 
@@ -3704,10 +3895,11 @@ async def watchdog_loop():
                 state = ns
                 save_state(state)
             if action == 'alert':
-                await asyncio.to_thread(serverchan_push, '小爱音箱告警：主容器失联',
-                                        '已超过 3 分钟没有收到音箱主进程的心跳，可能容器已停止。')
+                await asyncio.to_thread(watchdog_push, '⚠️ 告警 · 主容器失联',
+                                        f'已超过 3 分钟未收到音箱主进程心跳，容器可能已停止。\n\n▸ 处理：登录服务器检查 docker ps 与容器日志\n▸ 时间：{fmt_time(time.time())}')
             elif action == 'recover':
-                await asyncio.to_thread(serverchan_push, '小爱音箱已恢复', '主进程心跳已稳定恢复，留言服务正常。')
+                await asyncio.to_thread(watchdog_push, '✅ 已恢复 · 主容器在线',
+                                        f'主进程心跳已稳定恢复 5 分钟，留言与语音服务正常。\n\n▸ 时间：{fmt_time(time.time())}')
         except Exception as e:
             log(f'watchdog error: {e}')
 

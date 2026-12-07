@@ -9,8 +9,10 @@ const calls = { play: [], abort: 0, doAction: [], setProp: [] };
 const spoken = []; // 一切真正出声的文本（原生 {text} 播放 + 晓晓合成入参），按时间序
 const llmBodies = [];
 const reports = [];
+const sends = [];
 const acks = [];
 let relayItem = null;
+let llmDown = false;
 
 const JSON_RESP = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
@@ -24,10 +26,12 @@ globalThis.fetch = async (url, opts = {}) => {
   }
   if (u.includes('token.sensenova.cn') || u.includes('ark.cn-beijing.volces.com') || u.includes('api.deepseek.com')) {
     llmBodies.push(body);
+    if (llmDown) return JSON_RESP({ error: { message: 'mock outage' } }, 500);
     if (u.includes('api.deepseek.com')) return JSON_RESP({ content: [{ type: 'text', text: '模拟官方搜索回答。' }] });
     return JSON_RESP({ choices: [{ message: { content: '这是模拟的大模型回答。' } }] });
   }
-  if (u.includes('sctapi.ftqq.com')) return JSON_RESP({ code: 0 });
+  if (u.includes('qyapi.weixin.qq.com/cgi-bin/gettoken')) return JSON_RESP({ errcode: 0, access_token: 'mock-token', expires_in: 7200 });
+  if (u.includes('qyapi.weixin.qq.com/cgi-bin/message/send')) { sends.push(body); return JSON_RESP({ errcode: 0, errmsg: 'ok' }); }
   if (u.includes(':8091')) { try { spoken.push(JSON.parse(body).text); } catch {} return JSON_RESP({ url: '/f/mock.mp3', ms: 5, durationMs: 800 }); }
   if (u.includes('podcast.test/feed')) {
     return { ok: true, status: 200, url: u, json: async () => ({}), text: async () => '<rss><channel><item><title>最新一集</title><pubDate>Fri, 05 Dec 2026 08:00:00 GMT</pubDate><enclosure url="https://podcast.test/ep1.m4a" type="audio/mp4"/></item><item><title>上一集</title><pubDate>Thu, 04 Dec 2026 08:00:00 GMT</pubDate><enclosure url="https://podcast.test/ep2.m4a" type="audio/mp4"/></item></channel></rss>' };
@@ -194,6 +198,22 @@ try {
   await say('第二个', '');
   check('ordinal pick plays second radio', calls.play.slice(playsB11b).some((p) => p.url === 'https://media.test/jjzs.m3u8'));
 
+  // 用例 12：全挂告警按链独立 + 恢复清防抖（v10 1.2）——全挂→告警，成功→恢复推送，再全挂→再告警
+  globalThis.__migptTestReset?.();
+  const sends0 = sends.length;
+  const sentSince = (i, frag) => sends.slice(i).some((b) => b.includes(frag));
+  llmDown = true;
+  await say('请问火星的直径是多少', '');
+  llmDown = false;
+  check('chat all-fail pushes alert', await waitFor(() => sentSince(sends0, '告警 · 对话链全挂'), 15000, 'all-fail alert').then(() => true).catch(() => false));
+  await say('请问地球的直径是多少', '');
+  check('chat recovery pushes recovery notice', await waitFor(() => sentSince(sends0, '已恢复 · 对话链路正常'), 15000, 'recovery push').then(() => true).catch(() => false));
+  const sends1 = sends.length;
+  llmDown = true;
+  await say('请问月球的直径是多少', '');
+  llmDown = false;
+  check('re-failure after recovery alerts again', await waitFor(() => sentSince(sends1, '告警 · 对话链全挂'), 15000, 're-alert').then(() => true).catch(() => false));
+
   globalThis.__migptTestReset?.();
   // 用例 6：传声筒——状态陈述「灯已经关了」应作为回话上报页面（P1-2 回归）
   relayItem = { id: 'wt1', fromName: '小美', text: '早点回来吃饭', at: Math.floor(Date.now() / 1000) };
@@ -202,6 +222,7 @@ try {
   const rep0 = reports.length;
   await say('灯已经关了');
   check('state statement reported as page reply', reports.slice(rep0).some((r) => r.kind === 'reply' && r.body.includes('灯已经关了')));
+  check('reply also pushed via wecom (dual channel)', sends.some((b) => b.includes('灯已经关了')));
 
   // 用例 7：传声筒——「不用回」退出应立即上报 noreply（round-2 补丁 3 回归）
   relayItem = { id: 'wt2', fromName: '小美', text: '明天降温多穿点', at: Math.floor(Date.now() / 1000) };
