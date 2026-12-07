@@ -162,7 +162,7 @@ secrets.example.json   密钥模板（复制为 secrets.json 填写，勿提交�
 
 推送和日志会自动抹掉密钥类字段。
 
-<p align="center"><img src="docs/fig4-wecom-messages.png" width="500" alt="图 4 · 微信里收到的客厅回话、提醒与告警"></p>
+<p align="center"><img src="docs/fig4-wecom-messages.png" width="600" alt="图 4 · 微信里收到的客厅回话、提醒与告警"></p>
 
 ---
 
