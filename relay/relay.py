@@ -2083,7 +2083,7 @@ PAGE = r"""<!DOCTYPE html>
           </svg>
           <span>给客厅音箱传句话</span>
         </h2>
-        <span class="muted">回话会推微信并记在下方</span>
+        <span class="muted">回话实时显示在下方记录</span>
       </div>
 
       <div id="nightStrip" class="night-strip" hidden>
@@ -2172,7 +2172,7 @@ PAGE = r"""<!DOCTYPE html>
       <div id="hlist"></div>
     </div>
 
-    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话同步推回微信。</div>
+    <div class="foot-note">播报后音箱会自动亮灯等家里人回话，回话实时显示在下方记录。</div>
   </section>
 
   <!-- ========== Tab 2: 记忆本 ========== -->

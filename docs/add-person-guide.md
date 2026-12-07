@@ -13,7 +13,7 @@
 在服务器终端里运行：
 
 ```bash
-/opt/migpt/fill-serverchan.sh   # 仓库里对应 scripts/fill-serverchan.sh，部署时已随脚本一并拷到 /opt/migpt/
+scripts/fill-serverchan.sh   # 在仓库目录里运行（作者现网把它放在 /opt/migpt/ 下，运行 /opt/migpt/fill-serverchan.sh 效果相同）
 ```
 
 - 先输**名字**（如「妈妈」，记住这个名字，第二步要用，一字不能差）；
